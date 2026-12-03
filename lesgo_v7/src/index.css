@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body { @apply font-sans text-ink bg-white antialiased; }
+  h1, h2, h3 { @apply text-navy leading-tight; }
+  :focus-visible { outline: 3px solid #1f5fe0; outline-offset: 2px; }
+  code { @apply font-mono bg-sky text-navy px-1.5 py-0.5 rounded-md text-[0.9em]; }
+}
+
+@layer components {
+  .wrap { @apply w-[min(1120px,100%-2.5rem)] mx-auto; }
+  .btn { @apply inline-flex items-center justify-center gap-2 font-bold px-5 py-2.5 rounded-lg border-2 border-transparent transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-progress; }
+  .btn-primary { @apply bg-brand text-white hover:bg-brand-600; }
+  .btn-ghost { @apply bg-white text-brand border-brand hover:bg-sky; }
+  .btn-text { @apply text-brand px-2 hover:underline; }
+  .btn-sm { @apply px-3.5 py-1.5 text-sm; }
+  .chip { @apply inline-block text-xs font-semibold px-2.5 py-1 rounded-full bg-white border border-line text-navy; }
+  .chip-blue { @apply bg-sky border-sky text-brand-600; }
+  .panel { @apply bg-white border border-line rounded-2xl p-5 sm:p-6; }
+}
+
+.materi p { margin-bottom: 0.9rem; }
+.cm-editor { font-size: 0.92rem; border-radius: 0.6rem; }
+.cm-editor.cm-focused { outline: 2px solid #1f5fe0; }
+.blockly-box { height: 340px; border: 2px solid #d3e2fb; border-radius: 0.6rem; overflow: hidden; }
