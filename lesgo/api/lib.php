@@ -47,7 +47,8 @@ function api_input(): array
 
 function api_method(string $expected): void
 {
-    if ($_SERVER['REQUEST_METHOD'] !== $expected) {
+    $method = $_SERVER['LESGO_API_METHOD'] ?? ($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    if ($method !== $expected) {
         header('Allow: ' . $expected);
         api_fail(405, 'Metode permintaan tidak didukung.');
     }
@@ -994,7 +995,7 @@ function api_dispatch(string $action, array $data): mixed
                 (string)($data['kode'] ?? ''),
                 $blocks === null ? null : api_encode($blocks),
                 api_encode($output),
-                $automatic,
+                $automatic === null ? null : (int)$automatic,
             ]);
             return api_student_submission_for_task($taskId, (int)$user['id_pengguna']);
 

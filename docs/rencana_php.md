@@ -12,7 +12,9 @@ tetap memakai JavaScript:
 
 Dokumen ini mengikuti keputusan teknis terbaru: API tetap berada di
 `lesgo/api/lib.php`, halaman PHP memanggil `api_dispatch()` langsung, dan
-halaman yang belum dimigrasi tetap tersedia di `/app/`.
+halaman yang belum dimigrasi tetap tersedia di `/app/`. Rute pada tabel sudah
+memakai nama berkas yang ada sekarang. Kedua skrip E2E sudah dijalankan setelah
+reset database pengembangan dan seluruh skenario yang dicakup lulus.
 
 ## 1. Inventaris rute
 
@@ -27,21 +29,21 @@ tombol keluar. Action globalnya `api_dispatch('auth.session', [])`,
 `api_dispatch('notifications.delete', $data)` dan
 `api_dispatch('auth.logout', [])`.
 
-| Rute sekarang | Berkas PHP tujuan | Action `api_dispatch()` yang dipakai | Risiko |
+| Rute | Berkas PHP sekarang | Action `api_dispatch()` yang dipakai | Risiko |
 |---|---|---|---|
 | `/` | `pages/beranda.php` | `modules.list`, `progress.publicList` | Rendah — daftar modul dan progres baca saja. |
-| `/modul/:id` | `pages/editor/modul.php` (shell PHP, editor tetap JS) | Editor API: `modules.list`, `progress.publicList`, `progress.complete` | Tinggi — jangan pindahkan eksekusi editor; pastikan JS memakai cookie sesi dan CSRF. |
-| `/masuk` | `pages/auth/masuk.php` | `auth.login`, `auth.session` | Rendah — perhatian utama pada regenerasi sesi dan pengalihan peran. |
-| `/daftar` | `pages/auth/daftar.php` | `auth.registerStudent`, `auth.registerTeacher` | Sedang — validasi dua peran, dan pendaftaran guru dapat menyimpan data kelas awal. |
-| `/akun` | `pages/akun.php` | `auth.session`, `account.password`, `student.grade`, `notifications.delete` | Sedang — ganti sandi wajib, jenjang siswa, notifikasi, dan pesan kesalahan. |
-| `/siswa` | `pages/siswa/index.php` | `student.classes` | Rendah — daftar kelas dan status keanggotaan. |
-| `/siswa/gabung` | `pages/siswa/gabung.php` | `student.joinClass` | Sedang — salah sandi, sudah bergabung, menunggu, dan masuk ulang harus tetap dibedakan. |
-| `/siswa/kelas/:id` | `pages/siswa/kelas.php` | `student.class`, `student.rejoinClass`, `student.leaveClass` | Tinggi — tampilan menunggu/aktif/masuk ulang bergantung pada status dan versi sandi kelas. |
-| `/siswa/tugas/:id` | `pages/editor/tugas.php` (shell PHP, editor tetap JS) | Editor API: `student.task`, `student.submitTask` | Tinggi — editor, keluaran otomatis, dan pengumpulan tetap berjalan di JS. |
-| `/guru` | `pages/guru/index.php` | `teacher.classes`, `teacher.resubmit` | Sedang — tampilan berbeda untuk menunggu, perbaikan, ditolak, dan disetujui. |
-| `/guru/buat` | `pages/guru/buat.php` | `teacher.createClass` | Sedang — validasi jenjang, indikator, kode kelas, dan sandi. |
-| `/guru/kelas/:id` | `pages/guru/kelas.php` | `teacher.class`, `teacher.approveMember`, `teacher.removeMember`, `teacher.kickMember`, `teacher.renameClass`, `teacher.classIndicators`, `teacher.classPassword`, `teacher.deleteClass`, `teacher.createTask`, `teacher.deleteTask`, `teacher.gradeSubmission` | Sangat tinggi — banyak tab, aksi tulis, dan relasi kelas/tugas/nilai. |
-| `/admin` | `pages/admin/index.php` | `admin.summary`, `admin.teachers`, `admin.reviewTeacher`, `admin.users`, `admin.createAdmin`, `admin.userStatus`, `admin.resetPassword`, `admin.deleteUser`, `admin.classes`, `admin.deleteClass`, `admin.audit`, `admin.updateModuleContent`, `admin.resetModuleContent` | Sangat tinggi — banyak formulir, tab, aksi destruktif, audit, dan transaksi. |
+| `/modul/:id` | `pages/modul.php` (shell PHP, editor tetap JS) | `modules.list`; JS memakai action progres | Tinggi — editor tetap JavaScript dan memakai cookie sesi serta CSRF. |
+| `/masuk` | `pages/masuk.php` | `auth.login` | Rendah — login dan pengalihan berdasarkan peran. |
+| `/daftar` | `pages/daftar.php` | `auth.registerStudent`, `auth.registerTeacher` | Sedang — dua alur pendaftaran; guru dapat mendaftarkan kelas awal. |
+| `/akun` | `pages/akun.php` | `account.password`, `student.grade` | Sedang — ganti password dan perubahan jenjang siswa. |
+| `/siswa` | `pages/siswa-dashboard.php` | `student.classes` | Rendah — daftar kelas dan status keanggotaan. |
+| `/siswa/gabung` | `pages/siswa-gabung.php` | `student.joinClass` | Sedang — password salah, menunggu persetujuan, dan masuk ulang. |
+| `/siswa/kelas/:id` | `pages/siswa-kelas.php` | `student.class` serta action sesuai aksi form | Tinggi — status menunggu/aktif/masuk ulang dan kepemilikan kelas. |
+| `/siswa/tugas/:id` | `pages/siswa-tugas.php` (shell PHP, editor tetap JS) | `student.task`; pengumpulan dilakukan JS lewat API | Tinggi — editor, hasil otomatis, dan submit tugas tetap di JS. |
+| `/guru` | `pages/guru-dashboard.php` | `teacher.classes`, `teacher.resubmit`, `notifications.delete` | Sedang — tampilan akun menunggu, perbaikan, ditolak, atau aktif. |
+| `/guru/buat` | `pages/guru-buat.php` | `teacher.createClass` | Sedang — jenjang, indikator, ID kelas, dan password. |
+| `/guru/kelas/:id` | `pages/guru-kelas.php` | `teacher.class`, `teacher.approveMember`, `teacher.removeMember`, `teacher.kickMember`, `teacher.createTask`, `teacher.deleteTask`, `teacher.gradeSubmission`, `teacher.renameClass`, `teacher.classIndicators`, `teacher.classPassword`, `teacher.deleteClass` | Sangat tinggi — banyak tab dan perubahan data kelas/tugas/nilai. |
+| `/admin` | `pages/admin.php` | `admin.summary`, `admin.teachers`, `admin.users`, `admin.classes`, `admin.audit`, action review/pengguna/kelas/konten sesuai form | Sangat tinggi — banyak tab, aksi hapus/reset, dan audit. |
 
 Nama action di tabel adalah nilai string yang dikirim ke `api_dispatch()`, bukan
 nama fungsi baru. Gunakan array `$data` yang sesuai dengan action dan metode HTTP
@@ -75,18 +77,18 @@ siswa), bukan satu context untuk tiga akun.
 
 ## 3. Layout bersama dan CSS
 
-Buat:
+Gunakan layout yang sudah tersedia:
 
 - `includes/header.php`: dokumen awal, meta tag, pemanggilan
   `assets/css/style.css`, logo, menu, status sesi/peran, dan pembuka `<main>`.
 - `includes/footer.php`: penutup `<main>`, teks footer, pemuatan JavaScript yang
   memang diperlukan, dan penutup dokumen HTML.
 
-Setiap halaman merender isi di antara kedua include tersebut. Menu halaman yang
-sudah dimigrasi memakai tautan path, misalnya `/siswa`. Menu halaman yang belum
-dimigrasi mengarah ke `/app/#/siswa` atau rute hash lama yang sesuai. Status
+Setiap halaman merender isi di antara kedua include tersebut. Menu PHP memakai
+tautan path, misalnya `/siswa`; aplikasi lama tersedia di `/app/`. Status
 sukses/gagal setelah POST disimpan sebagai flash di sesi lalu ditampilkan di
-halaman tujuan.
+halaman tujuan. `header.php` juga memberi editor URL API yang benar saat
+halaman dibuka pada rute bertingkat.
 
 Pakai ulang `assets/css/style.css` tanpa mengubah nama kelas HTML. Salin kelas
 yang sudah digunakan komponen saat ini, seperti `wrap`, `panel`, `btn`,
