@@ -24,19 +24,19 @@ with sync_playwright() as p:
     adm.click("button:text-is('Setujui')"); adm.wait_for_selector("text=Centang ketiga verifikasi"); ok("admin tak bisa setujui tanpa 3 verifikasi")
     for c in adm.locator("input[type=checkbox]").all(): c.check()
     adm.click("button:text-is('Setujui')")
-    gur.wait_for_selector("text=Dashboard guru", timeout=8000); ok("guru otomatis aktif setelah disetujui (live)")
+    gur.wait_for_url("**#/guru"); gur.wait_for_selector("h1:has-text('Halo, Bu Sari')", timeout=8000); ok("guru otomatis aktif setelah disetujui (live)")
     gur.wait_for_selector("text=Akun gurumu disetujui"); ok("guru menerima notifikasi persetujuan")
     gur.wait_for_selector("text=Informatika 7A"); ok("kelas awal terbentuk otomatis")
 
     # Siswa daftar: wajib pilih jenjang
     sis.goto(U+"/daftar?peran=siswa"); sis.fill("label:has-text('Nama lengkap') input","Budi"); sis.fill("label:has-text('Email') input","budi@mail.id"); sis.fill("label:has-text('Password') input","budi123")
     sis.click("button:has-text('Daftar')"); sis.wait_for_selector("text=Pilih satu jenjang"); ok("siswa wajib pilih jenjang")
-    sis.click("label:has-text('SMP')"); sis.click("button:has-text('Daftar')"); sis.wait_for_selector("text=Dashboard siswa")
-    sis.goto(U+"/akun"); sis.wait_for_selector("text=Profil dan identitas"); kode=sis.locator("code").first.inner_text(); sis.goto(U+"/siswa"); assert kode.startswith("LG-") and len(kode)==9; ok("kode identitas unik: "+kode)
+    sis.click("label:has-text('SMP')"); sis.click("button:has-text('Daftar')"); sis.wait_for_url("**#/siswa"); sis.wait_for_selector("h1:has-text('Halo, Budi')")
+    sis.goto(U+"/akun"); sis.wait_for_url("**#/akun"); sis.wait_for_selector("h2:text-is('Profil dan identitas')"); kode=sis.locator("code").first.inner_text(); sis.goto(U+"/siswa"); sis.wait_for_url("**#/siswa"); sis.wait_for_selector("h1:has-text('Halo, Budi')"); assert kode.startswith("LG-") and len(kode)==9; ok("kode identitas unik: "+kode)
 
     # Join: salah pw lalu benar -> tunggu
     sis.click("a.kartu-tambah"); sis.fill("label:has-text('ID kelas') input","inf7a"); sis.fill("label:has-text('Password kelas') input","salah"); sis.click("button:has-text('Kirim permintaan')"); sis.wait_for_selector("text=ID kelas atau password salah"); ok("pw kelas salah ditolak")
-    sis.fill("label:has-text('Password kelas') input","kelas123"); sis.click("button:has-text('Kirim permintaan')"); sis.wait_for_selector("text=Menunggu persetujuan"); ok("masuk kelas -> status menunggu")
+    sis.fill("label:has-text('Password kelas') input","kelas123"); sis.click("button:has-text('Kirim permintaan')"); sis.wait_for_url("**#/siswa"); sis.wait_for_selector("article:has(h3:has-text('Informatika 7A')) a:has-text('Halaman tunggu')"); ok("masuk kelas -> status menunggu")
     sis.click("a:has-text('Halaman tunggu')"); sis.wait_for_url("**/siswa/kelas/*"); sis.wait_for_selector("h2:has-text('Menunggu persetujuan guru')"); ok("siswa di halaman tunggu")
 
     # Guru lihat halaman tunggu, cek kode & jenjang, setujui
@@ -61,16 +61,16 @@ with sync_playwright() as p:
     # Guru menilai
     gur.click(".tabbar button:has-text('Penilaian')"); gur.click("button:text-is('Nilai')"); gur.fill("label:has-text('Nilai (0') input","90"); gur.fill("label:has-text('Komentar') textarea","Bagus")
     gur.click("button:text-is('Simpan nilai')"); gur.wait_for_selector("text=Nilai tersimpan")
-    sis.wait_for_selector("text=Komentar guru:", timeout=8000); assert "90" in sis.inner_text("body"); ok("siswa melihat nilai & evaluasi")
+    sis.wait_for_selector("text=Komentar guru: Bagus", timeout=8000); assert "90" in sis.inner_text("body"); ok("siswa melihat nilai & evaluasi")
 
     # Siswa 2 ikut kelas ke-2 guru? -> multi kelas guru
-    gur.click("text=← Dashboard"); gur.click("a.kartu-tambah"); gur.fill("label:has-text('Nama kelas') input","Informatika 7B"); gur.fill("label:has-text('ID kelas') input","INF7B"); gur.fill("label:has-text('Password kelas') input","pw7b")
+    gur.click("text=← Dashboard"); gur.wait_for_url("**#/guru"); gur.wait_for_selector("h1:has-text('Halo, Bu Sari')"); gur.click("a.kartu-tambah"); gur.fill("label:has-text('Nama kelas') input","Informatika 7B"); gur.fill("label:has-text('ID kelas') input","INF7B"); gur.fill("label:has-text('Password kelas') input","pw7b")
     gur.click("button:has-text('Buat kelas')"); gur.wait_for_selector("text=Pilih jenjang kelas"); ok("jenjang kelas wajib dipilih")
     gur.click("label:has-text('SMP')"); gur.click("button:has-text('Buat kelas')"); gur.wait_for_selector("text=Pilih minimal satu indikator kurikulum"); ok("indikator kurikulum wajib dipilih")
     gur.click("label:has-text('Berpikir Komputasional')"); gur.click("label:has-text('Pemanfaatan dan Pengembangan KA')"); gur.click("button:has-text('Buat kelas')"); gur.wait_for_selector("text=Informatika 7B")
-    gur.click("text=← Dashboard"); kartu=gur.locator("a:has-text('Informatika 7B')").inner_text(); assert "Berpikir Komputasional" in kartu and "Pemanfaatan dan Pengembangan KA" in kartu and "Literasi" not in kartu; ok("bisa pilih lebih dari 1 indikator, tampil di kartu kelas"); ok("guru punya lebih dari 1 kelas")
+    gur.click("text=← Dashboard"); gur.wait_for_url("**#/guru"); kartu=gur.locator("a:has-text('Informatika 7B')").inner_text(); assert "Berpikir Komputasional" in kartu and "Pemanfaatan dan Pengembangan KA" in kartu and "Literasi" not in kartu; ok("bisa pilih lebih dari 1 indikator, tampil di kartu kelas"); ok("guru punya lebih dari 1 kelas")
     sis.click("text=← Dashboard"); sis.click("a.kartu-tambah"); sis.fill("label:has-text('ID kelas') input","INF7B"); sis.fill("label:has-text('Password kelas') input","pw7b"); sis.click("button:has-text('Kirim permintaan')")
-    sis.wait_for_selector("text=Informatika 7B"); ok("siswa bisa lebih dari 1 kelas")
+    sis.wait_for_url("**#/siswa"); sis.wait_for_selector("article:has(h3:has-text('Informatika 7B')) a:has-text('Halaman tunggu')"); ok("siswa bisa lebih dari 1 kelas")
 
     # Reset pw kelas 7A -> siswa harus masuk ulang, nilai tetap
     gur.click("text=Informatika 7A"); gur.click(".tabbar button:has-text('Pengaturan')")
@@ -80,7 +80,7 @@ with sync_playwright() as p:
     gur.click("label:has-text('Berpikir Komputasional')"); gur.click("button:has-text('Simpan indikator')"); gur.wait_for_selector("text=Indikator kurikulum kelas diperbarui"); ok("guru mengubah indikator kelas")
     gur.fill("label:has-text('Password kelas baru') input","baru999"); gur.click("button:has-text('Ganti password')")
     gur.wait_for_selector("text=Password kelas diganti")
-    sis.wait_for_selector("text=Masuk ulang", timeout=8000); ok("siswa diminta masuk ulang setelah reset pw")
+    sis.goto(U+"/siswa"); sis.wait_for_url("**#/siswa"); sis.wait_for_selector("article:has(h3:has-text('Informatika 7A')) a:has-text('Masuk ulang')", timeout=8000); ok("siswa diminta masuk ulang setelah reset pw")
     sis.click("a:has-text('Masuk ulang')"); sis.fill("label:has-text('Password kelas baru') input","lama"); sis.click("button:has-text('Masuk ulang')"); sis.wait_for_selector("text=Password kelas salah"); ok("pw lama ditolak")
     sis.fill("label:has-text('Password kelas baru') input","baru999"); sis.click("button:has-text('Masuk ulang')"); sis.wait_for_selector("text=Nilai 90", timeout=8000); sis.wait_for_selector("ul[aria-label='Indikator kurikulum kelas'] >> text=Berpikir Komputasional"); ok("siswa melihat indikator kelas"); ok("masuk ulang berhasil, nilai tidak berubah, tanpa persetujuan ulang")
 
@@ -90,13 +90,13 @@ with sync_playwright() as p:
     sis.click("text=Ke dashboard"); sis.once("dialog", lambda d: d.accept()); sis.click("button:has-text('Keluar kelas')"); sis.wait_for_selector("text=belum tergabung", timeout=8000); ok("siswa keluar kelas tanpa persetujuan")
 
     # Ganti jenjang
-    sis.goto(U+"/akun"); sis.select_option("#jenjang","sma"); sis.click("button:has-text('Simpan')"); sis.wait_for_selector("text=Jenjang diperbarui"); ok("siswa ganti jenjang (di halaman akun)"); sis.goto(U+"/siswa")
+    sis.goto(U+"/akun"); sis.wait_for_url("**#/akun"); sis.wait_for_selector("h2:text-is('Profil dan identitas')"); sis.select_option("#jenjang","sma"); sis.click("button:has-text('Simpan')"); sis.wait_for_selector("text=Jenjang diperbarui"); ok("siswa ganti jenjang (di halaman akun)"); sis.goto(U+"/siswa"); sis.wait_for_url("**#/siswa"); sis.wait_for_selector("h1:has-text('Halo, Budi')")
 
     # Hapus kelas -> siswa keluar otomatis
-    sis.click("a.kartu-tambah"); sis.fill("label:has-text('ID kelas') input","INF7B"); sis.fill("label:has-text('Password kelas') input","pw7b"); sis.click("button:has-text('Kirim permintaan')"); sis.wait_for_selector("text=Menunggu persetujuan")
+    sis.click("a.kartu-tambah"); sis.fill("label:has-text('ID kelas') input","INF7B"); sis.fill("label:has-text('Password kelas') input","pw7b"); sis.click("button:has-text('Kirim permintaan')"); sis.wait_for_url("**#/siswa"); sis.wait_for_selector("article:has(h3:has-text('Informatika 7B')) a:has-text('Halaman tunggu')")
     gur.click("text=← Dashboard"); gur.click("text=Informatika 7B"); gur.click(".tabbar button:has-text('Halaman tunggu')"); gur.click("button:text-is('Setujui')")
     gur.click(".tabbar button:has-text('Pengaturan')"); gur.once("dialog", lambda d: d.accept()); gur.click("button:has-text('Hapus kelas')")
-    gur.wait_for_selector("text=Dashboard guru"); sis.wait_for_selector("text=dihapus oleh guru", timeout=8000); ok("hapus kelas -> siswa otomatis keluar + notifikasi")
+    gur.wait_for_url("**#/guru"); gur.wait_for_selector("h1:has-text('Halo, Bu Sari')"); sis.wait_for_selector("text=dihapus oleh guru", timeout=8000); ok("hapus kelas -> siswa otomatis keluar + notifikasi")
 
     # ================= FITUR ADMIN =================
     def tab_admin(nama): adm.locator(".tabbar").first.locator(f"button:has-text('{nama}')").click()
@@ -104,27 +104,27 @@ with sync_playwright() as p:
 
     # -- perbaikan data guru, tolak, buka kembali
     gur2=ctx.new_page(); gur2.on("pageerror", lambda e: errs.append(str(e)))
-    gur2.goto(U+"/daftar?peran=guru"); gur2.fill("label:has-text('Nama lengkap') input","Pak Doni"); gur2.fill("label:has-text('Nama sekolah') input","SMAN 2"); gur2.fill("label:has-text('Nomor HP') input","082"); gur2.fill("label:has-text('Email (sebaiknya') input","doni@s.id"); gur2.locator("label:has-text('Password') input").first.fill("rahasia2"); gur2.click("button:has-text('Daftar')"); gur2.wait_for_selector("text=sedang diverifikasi")
+    gur2.goto(U+"/daftar?peran=guru"); gur2.fill("label:has-text('Nama lengkap') input","Pak Doni"); gur2.fill("label:has-text('Nama sekolah') input","SMAN 2"); gur2.fill("label:has-text('Nomor HP') input","082"); gur2.fill("label:has-text('Email (sebaiknya') input","doni@s.id"); gur2.locator("label:has-text('Password') input").first.fill("rahasia2"); gur2.click("button:has-text('Daftar')"); gur2.wait_for_url("**#/guru"); gur2.wait_for_selector("h1:text-is('Akunmu sedang diverifikasi')")
     tab_admin("Verifikasi guru"); adm.wait_for_selector("text=Pak Doni")
     adm.click("button:text-is('Minta perbaikan')"); adm.wait_for_selector("text=Tulis data apa yang perlu diperbaiki"); ok("minta perbaikan wajib disertai catatan")
     adm.fill("label:has-text('Catatan') textarea","Nomor HP tidak valid"); adm.click("button:text-is('Minta perbaikan')")
     gur2.wait_for_selector("text=Perbaiki data pendaftaranmu", timeout=8000); gur2.wait_for_selector("text=Nomor HP tidak valid"); ok("guru melihat catatan perbaikan + notifikasi")
-    gur2.fill("label:has-text('Nomor HP') input","081234567890"); gur2.click("button:has-text('Ajukan ulang')"); gur2.wait_for_selector("text=sedang diverifikasi"); ok("guru mengajukan ulang setelah perbaikan")
-    adm.wait_for_selector("text=198505052010"); adm.click("button:text-is('Tolak')"); adm.wait_for_selector("text=Tulis alasan penolakan"); adm.fill("label:has-text('Catatan') textarea","Sekolah tidak valid"); adm.click("button:text-is('Tolak')")
-    gur2.wait_for_selector("text=Akun guru belum disetujui", timeout=8000); ok("guru ditolak melihat alasan")
-    adm.locator(".tabbar").nth(1).locator("button:has-text('Ditolak')").click(); adm.click("button:has-text('Buka kembali pengajuan')"); gur2.wait_for_selector("text=sedang diverifikasi", timeout=8000); ok("admin membuka kembali pengajuan yang ditolak")
+    gur2.fill("label:has-text('Nomor HP') input","081234567890"); gur2.click("button:has-text('Ajukan ulang')"); gur2.wait_for_selector("h1:text-is('Akunmu sedang diverifikasi')"); ok("guru mengajukan ulang setelah perbaikan")
+    adm.wait_for_selector("article:has(h2:text-is('Pak Doni'))"); adm.click("button:text-is('Tolak')"); adm.wait_for_selector("text=Tulis alasan penolakan"); adm.fill("label:has-text('Catatan') textarea","Sekolah tidak valid"); adm.click("button:text-is('Tolak')")
+    gur2.wait_for_selector("h1:text-is('Akun guru belum disetujui')", timeout=8000); ok("guru ditolak melihat alasan")
+    adm.locator(".tabbar").nth(1).locator("button:has-text('Ditolak')").click(); adm.click("button:has-text('Buka kembali pengajuan')"); gur2.wait_for_selector("h1:text-is('Akunmu sedang diverifikasi')", timeout=8000); ok("admin membuka kembali pengajuan yang ditolak")
 
     # -- kelola pengguna
     tab_admin("Pengguna"); adm.fill("label:has-text('Cari nama') input","budi"); adm.click("button[aria-label='Kelola Budi']")
     adm.fill("label:has-text('Nonaktifkan akun: alasan') input","uji"); adm.click("button:text-is('Nonaktifkan')")
-    sis.wait_for_selector("h1:has-text('Masuk')", timeout=8000); ok("akun dinonaktifkan: sesi siswa langsung berakhir")
+    sis.wait_for_url("**#/masuk"); sis.wait_for_selector("h1:text-is('Masuk')", timeout=8000); ok("akun dinonaktifkan: sesi siswa langsung berakhir")
     sis.fill("label:has-text('Email') input","budi@mail.id"); sis.fill("label:has-text('Password') input","budi123"); sis.click("button:has-text('Masuk')"); sis.wait_for_selector("text=Akun ini dinonaktifkan"); ok("akun nonaktif tidak bisa masuk")
-    adm.click("button:has-text('Aktifkan kembali')"); sis.click("button:has-text('Masuk')"); sis.wait_for_selector("text=Dashboard siswa", timeout=8000); ok("akun diaktifkan kembali bisa masuk")
+    adm.click("button:has-text('Aktifkan kembali')"); sis.click("button:has-text('Masuk')"); sis.wait_for_url("**#/siswa", timeout=8000); sis.wait_for_selector("h1:has-text('Halo, Budi')"); ok("akun diaktifkan kembali bisa masuk")
     adm.fill("label:has-text('Reset password: password sementara') input","sementara1"); adm.click("button:text-is('Reset password')"); adm.wait_for_selector("text=Password sementara ditetapkan")
     sis.click("text=Keluar"); sis.fill("label:has-text('Email') input","budi@mail.id"); sis.fill("label:has-text('Password') input","sementara1"); sis.click("button:has-text('Masuk')")
-    sis.wait_for_selector("text=Password-mu bersifat sementara"); sis.goto(U+"/siswa"); sis.wait_for_selector("text=Password-mu bersifat sementara"); ok("reset password oleh admin: pengguna dipaksa ganti password")
+    sis.wait_for_url("**#/akun"); sis.wait_for_selector("text=Password-mu bersifat sementara"); sis.goto(U+"/siswa"); sis.wait_for_url("**#/siswa"); sis.wait_for_url("**#/akun"); sis.wait_for_selector("text=Password-mu bersifat sementara"); ok("reset password oleh admin: pengguna dipaksa ganti password")
     sis.fill("input[autocomplete=current-password]","sementara1"); sis.locator("input[autocomplete=new-password]").nth(0).fill("budiBaru1"); sis.locator("input[autocomplete=new-password]").nth(1).fill("budiBaru1"); sis.click("button:has-text('Simpan password')"); sis.wait_for_selector("text=Password berhasil diganti")
-    sis.goto(U+"/siswa"); sis.wait_for_selector("text=Dashboard siswa"); ok("setelah ganti password, dashboard terbuka")
+    sis.goto(U+"/siswa"); sis.wait_for_url("**#/siswa"); sis.wait_for_selector("h1:has-text('Halo, Budi')"); ok("setelah ganti password, dashboard terbuka")
 
     # -- admin lain, akun sendiri, hapus akun
     adm.fill("label:has-text('Cari nama') input",""); adm.click("button:has-text('Tambah admin')")

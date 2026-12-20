@@ -4,7 +4,8 @@ import { lokasi, pasangUlang, ambilState, ganti } from './lib/nav.js';
 import { mulaiAuth, ambilUser, rumahPeran, langganUser } from './lib/auth.js';
 import { tutupHalaman } from './lib/siklus.js';
 import { muatEditor } from './lib/muat.js';
-import { cariModulGabung } from './lib/konten.js';
+import { cariModulGabung, muatKonten } from './lib/konten.js';
+import { muatSelesai } from './lib/store.js';
 import { buatLayout } from './components/layout.js';
 import { pasangTabelResponsif } from './lib/tabel.js';
 import { render } from './lib/vdom.js';
@@ -119,8 +120,17 @@ async function proses() {
   if (pertama) pertama = false; else main.focus({ preventScroll: true });
 }
 
-function mulai() {
-  mulaiAuth();
+async function mulai() {
+  try {
+    await muatKonten();
+    await mulaiAuth();
+    await muatSelesai();
+  } catch (error) {
+    render(main, h('section', { class: 'wrap py-10', role: 'alert' },
+      h('h1', { class: 'text-2xl font-bold' }, 'LesGo tidak dapat terhubung ke server'),
+      h('p', { class: 'text-muted' }, error.message)));
+    return;
+  }
   buatLayout(document.getElementById('root'), main);
   pasangTabelResponsif(main); // tabel jadi kartu di layar sempit
   pasangUlang(proses);

@@ -1,6 +1,6 @@
 # Pengujian
 Butuh: php, python3 + playwright (pip install playwright && playwright install chromium).
-Jalankan server (di folder proyek):  php -S 127.0.0.1:8000
+Jalankan server (di folder proyek): `php -S 127.0.0.1:8000 router.php`
 
 - `e2e_alur_peran.py`  — alur guru / siswa / admin (50 pemeriksaan). Mengetik ke editor lewat kotak teks cadangan
   (`textarea[aria-label=...]`), jadi jalankan saat CDN CodeMirror tidak termuat. Bila CodeMirror termuat, ganti

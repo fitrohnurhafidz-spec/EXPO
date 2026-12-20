@@ -4,33 +4,29 @@ Konversi dari versi React/Vite/Tailwind. Tampilan dan alur sistem sama; hanya ba
 Tidak ada build: tanpa Node, npm, Vite, atau React.
 
 ## Menjalankan
-- `php -S localhost:8000` di folder ini, lalu buka http://localhost:8000  (atau taruh folder di `htdocs` XAMPP).
+- Jalankan `php -S 127.0.0.1:8000 router.php` di folder ini, lalu buka http://127.0.0.1:8000.
+- Di Apache, aktifkan `mod_rewrite` dan izinkan `.htaccess`; URL yang belum dimigrasi tetap tersedia di `/app/`.
 - Butuh internet untuk: font Plus Jakarta Sans, editor kode (CodeMirror 5), editor blok SD (Blockly), dan Python (Pyodide).
   Alamat pustaka ada di `assets/js/config.js`; ganti ke salinan lokal untuk mode offline.
 
 ## Struktur
-- `index.php` — shell HTML (memuat CSS dan `assets/js/app.js`).
+- `index.php` — front controller untuk rute halaman PHP.
+- `app/index.php` — shell aplikasi JavaScript lama, tersedia di `/app/`.
+- `router.php` dan `.htaccess` — routing untuk server PHP bawaan dan Apache.
+- `includes/` — helper, header, dan footer halaman PHP.
+- `api/index.php` — penangan endpoint JSON; `api/lib.php` berisi helper dan `api_dispatch()`.
+- Sesi login memakai cookie PHP `lesgo_session`; permintaan yang mengubah data perlu token CSRF.
 - `assets/css/style.css` — CSS biasa (hasil kompilasi Tailwind versi lama, nama kelas sama) + gaya editor.
 - `assets/js/app.js` — router hash (#/siswa/kelas/...) dan aturan akses per peran.
 - `assets/js/lib/vdom.js` — mesin tampilan mini pengganti React (fokus dan isi input tidak hilang saat data berubah).
 - `assets/js/pages/`, `components/`, `lib/` — halaman, komponen, utilitas (nama berkas mengikuti versi React).
-- `assets/js/api/` dan `data/` — lapisan data demo (localStorage) dan modul belajar; isinya sama dengan versi React.
-- `api/koneksi.php` — kerangka koneksi MySQL (PDO) untuk tahap berikutnya; belum dipakai.
-
-## Mode demo dan rencana MySQL
-Data akun/kelas/tugas masih disimpan di localStorage (`assets/js/api/db.js`), persis seperti sebelumnya.
-Admin demo: admin@lesgo.id / admin123 (wajib diganti saat pertama masuk). Hash password demo BUKAN pengaman.
-
-Saat pindah ke MySQL: buat endpoint PHP (mis. `api/masuk.php`) memakai `pdo()` dari `api/koneksi.php`,
-lalu ganti isi `assets/js/api/index.js` dengan `fetch()` ke endpoint itu. Nama fungsi dan pesan galat dipertahankan,
-jadi halaman tidak perlu diubah. Daftar endpoint yang disarankan sama dengan README versi React
-(POST /auth/login, GET /classes, PATCH /memberships/:id, dst.). Di sisi server wajib: password di-hash (`password_hash`),
-sesi/token, pembatasan akses per peran, dan kunci jawaban tidak dikirim ke siswa.
+- `assets/js/api/` dan `data/` — klien API dan data modul belajar.
+- `api/koneksi.php` — koneksi database MySQL memakai PDO.
 
 ## Catatan teknis
 - Editor kode memakai CodeMirror 5 (CodeMirror 6 tidak punya build skrip biasa); gayanya disesuaikan di `style.css`.
   Bila pustaka gagal dimuat, editor berubah menjadi kotak teks biasa dan editor blok menampilkan pesan.
-- Cache-busting `?v=` hanya untuk berkas yang ditautkan di `index.php`; setelah mengubah modul JS lain, muat ulang paksa (Ctrl+F5).
+- Cache-busting `?v=` dipakai untuk aset CSS dan JavaScript; setelah mengubah modul JS lain, muat ulang paksa (Ctrl+F5).
 
 ## Catatan perubahan terbaru
 - "Kode kelas" kini bernama **ID kelas**. Di penyimpanan data tetap bernama `kode` agar data demo lama tetap terbaca.

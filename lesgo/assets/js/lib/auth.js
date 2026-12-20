@@ -1,25 +1,27 @@
 /* Pengguna yang sedang masuk (setara AuthProvider + useUser). */
 import { sesiUser } from '../api/index.js';
-import { sesiId, setSesi } from '../api/db.js';
 
 let user = null;
 let kunci = '';
 const pelanggan = new Set();
 
-function segarkan() {
-  const u = sesiUser();
-  if (!u && sesiId()) { setSesi(null); return; } // akun dinonaktifkan/dihapus: akhiri sesi sepenuhnya
+async function segarkan(event) {
+  const u = event && event.detail && Object.prototype.hasOwnProperty.call(event.detail, 'user')
+    ? event.detail.user
+    : await sesiUser();
   const k = JSON.stringify(u);
   if (k === kunci) return;
   kunci = k; user = u;
   pelanggan.forEach((f) => f(u));
+  window.dispatchEvent(new Event('lesgo:user'));
 }
 
-export function mulaiAuth() {
-  user = sesiUser();
+export async function mulaiAuth() {
+  user = await sesiUser();
   kunci = JSON.stringify(user);
-  ['lesgo:db', 'lesgo:sesi', 'storage'].forEach((e) => window.addEventListener(e, segarkan));
-  segarkan();
+  ['lesgo:sesi', 'storage'].forEach((e) => window.addEventListener(e, (event) => {
+    segarkan(event).catch((error) => console.error('Gagal memperbarui sesi LesGo:', error));
+  }));
 }
 export const ambilUser = () => user;
 export function langganUser(fn) { pelanggan.add(fn); return () => pelanggan.delete(fn); }

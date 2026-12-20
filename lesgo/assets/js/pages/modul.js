@@ -54,7 +54,16 @@ export default function ModulePage(main, ctx) {
       let out = teks || '(Kode berjalan, tetapi belum ada yang ditampilkan.)';
       if (periksa) {
         const cocok = r.logs.length === m.expected.length && r.logs.every((b, i) => b.trim() === m.expected[i]);
-        if (cocok) { st.verdict = 'lulus'; st.indikatorOk = true; tandaiSelesai(m.id); }
+        if (cocok) {
+          try {
+            await tandaiSelesai(m.id);
+            st.verdict = 'lulus';
+            st.indikatorOk = true;
+          } catch (error) {
+            st.verdict = 'gagal';
+            out += '\n\nProgres gagal disimpan: ' + error.message;
+          }
+        }
         else { st.verdict = 'gagal'; out += '\n\nHasil yang diharapkan:\n' + m.expected.join('\n'); }
       }
       st.hasil = { teks: out, galat: false };

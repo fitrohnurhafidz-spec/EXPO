@@ -1,7 +1,7 @@
 import { h } from '../../lib/vdom.js';
 import { resetKonten, ubahKonten } from '../../api/index.js';
 import { ELEMEN, JENJANG } from '../../data/modules.js';
-import { modulGabung } from '../../lib/konten.js';
+import { modulGabung, muatKonten } from '../../lib/konten.js';
 import { dengarkan } from '../../lib/siklus.js';
 import { buatAksi } from '../../lib/aksi.js';
 import { Alert, Area, Field, Galat, Ok, inputCls } from '../../lib/ui.js';
@@ -33,7 +33,7 @@ export function buatKonten(app) {
         h('label', { class: 'block max-w-md' }, h('span', { class: 'block text-sm font-semibold text-navy mb-1' }, 'Modul'),
           h('select', { class: inputCls, value: st.id, onChange: (e) => { st.id = e.target.value; app.perbarui(); } },
             MODUL.map((x) => h('option', { key: x.id, value: x.id }, JENJANG[x.jenjang].nama, ' — ', x.judul)))),
-        h('form', { class: 'panel grid gap-4', noValidate: true, onSubmit: (e) => { e.preventDefault(); s.jalan(() => ubahKonten({ modulId: m.id, ...f }), 'Konten modul disimpan dan langsung tampil di beranda dan halaman modul.'); } },
+        h('form', { class: 'panel grid gap-4', noValidate: true, onSubmit: (e) => { e.preventDefault(); s.jalan(async () => { await ubahKonten({ modulId: m.id, ...f }); await muatKonten(); }, 'Konten modul disimpan dan langsung tampil di beranda dan halaman modul.'); } },
           h('div', { class: 'grid sm:grid-cols-[1fr_160px_160px] gap-4' },
             Field({ label: 'Judul modul', ...isi('judul'), required: true }),
             Field({ label: 'Durasi', ...isi('durasi') }),
@@ -55,7 +55,7 @@ export function buatKonten(app) {
           h('div', { class: 'flex gap-2' },
             h('button', { class: 'btn btn-primary', disabled: s.sibuk }, 'Simpan konten'),
             h('button', { type: 'button', class: 'btn btn-text', onClick: () => {
-              if (confirm('Kembalikan modul ini ke konten bawaan?')) r.jalan(() => resetKonten(m.id)).then((ok) => { if (ok) { st.versi += 1; app.perbarui(); } });
+              if (confirm('Kembalikan modul ini ke konten bawaan?')) r.jalan(async () => { await resetKonten(m.id); await muatKonten(); }).then((ok) => { if (ok) { st.versi += 1; app.perbarui(); } });
             } }, 'Kembalikan ke bawaan'))));
     },
   };

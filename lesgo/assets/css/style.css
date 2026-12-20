@@ -1659,6 +1659,7 @@ table td.whitespace-nowrap { overflow-wrap: normal; }
   padding: .25rem 1.25rem 1.25rem;
   background: #fff; border-bottom: 1px solid #d3e2fb; box-shadow: 0 16px 24px -12px rgb(10 42 102 / .28);
 }
+#menu-mobile[hidden] { display: none; }
 .menu-mobile-nav { display: grid; }
 .menu-mobile-link {
   display: flex; align-items: center; min-height: 3rem; padding: 0 .25rem;

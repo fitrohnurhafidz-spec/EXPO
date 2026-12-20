@@ -1,34 +1,58 @@
 <?php
-/**
- * Shell HTML LesGo (PHP). Memuat CSS dan JavaScript murni dari folder assets/.
- * Jalankan:  php -S localhost:8000   lalu buka http://localhost:8000   (atau taruh di htdocs XAMPP).
- * Tidak ada proses build. Parameter ?v= memakai waktu ubah berkas agar browser memuat versi terbaru.
- */
-function aset(string $p): string {
-    $f = __DIR__ . '/' . $p;
-    return htmlspecialchars($p . (is_file($f) ? '?v=' . filemtime($f) : ''), ENT_QUOTES, 'UTF-8');
+declare(strict_types=1);
+
+require_once __DIR__ . '/includes/helpers.php';
+
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
+
+$requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$requestPath = is_string($requestPath) ? $requestPath : '/';
+$basePath = lesgo_base_path();
+if ($basePath !== '/' && ($requestPath === $basePath || str_starts_with($requestPath, $basePath . '/'))) {
+    $requestPath = substr($requestPath, strlen($basePath));
 }
-// Pengaturan untuk JavaScript. Ganti modeDemo menjadi false setelah backend MySQL dipakai.
-$konfig = [
-    'modeDemo' => getenv('LESGO_DEMO') !== 'false',
-    // 'pyodideUrl' => 'assets/pyodide/',   // salinan lokal Pyodide untuk mode offline
-];
-?>
-<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LesGo — Belajar Coding dan AI</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="<?= aset('assets/css/style.css') ?>">
-</head>
-<body>
-  <div id="root"></div>
-  <noscript>LesGo membutuhkan JavaScript untuk menjalankan editor kode.</noscript>
-  <script>window.LESGO_KONFIG = <?= json_encode($konfig, JSON_UNESCAPED_SLASHES) ?>;</script>
-  <script type="module" src="<?= aset('assets/js/app.js') ?>"></script>
-</body>
-</html>
+$requestPath = $requestPath === '' ? '/' : $requestPath;
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+if (!in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)) {
+    try {
+        lesgo_require_csrf($_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    } catch (LesGoApiError $error) {
+        http_response_code($error->status);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo $error->getMessage();
+        exit;
+    }
+
+    if ($requestPath === '/keluar' && $method === 'POST') {
+        try {
+            api_dispatch('auth.logout', []);
+            flash_set('success', 'Kamu berhasil keluar.');
+            header('Location: ' . legacy_url('/masuk'), true, 303);
+            exit;
+        } catch (LesGoApiError $error) {
+            http_response_code($error->status);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo $error->getMessage();
+            exit;
+        } catch (PDOException $error) {
+            error_log('LesGo database error: ' . $error->getMessage());
+            http_response_code(500);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo 'Terjadi kesalahan saat mengakses database.';
+            exit;
+        }
+    }
+
+    http_response_code(404);
+    exit;
+}
+
+$query = $_SERVER['QUERY_STRING'] ?? '';
+$legacyRoute = legacy_url($requestPath);
+if ($query !== '') {
+    $legacyRoute .= '?' . $query;
+}
+header('Location: ' . $legacyRoute, true, 302);
+exit;

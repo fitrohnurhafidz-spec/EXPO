@@ -1,9 +1,17 @@
-import { MODUL } from '../data/modules.js';
-import { baca } from '../api/db.js';
+import { daftarModul } from '../api/index.js';
 
-/* Modul bawaan digabung dengan perubahan konten dari admin (judul, ringkasan, durasi, level, indikator). */
-export function modulGabung() {
-  const k = baca().konten || {};
-  return MODUL.map((m) => (k[m.id] ? { ...m, ...k[m.id] } : m));
+let modul = [];
+
+export async function muatKonten() {
+  const data = await daftarModul();
+  if (!Array.isArray(data)) throw new Error('Data modul dari server tidak valid.');
+  modul = data;
+  window.dispatchEvent(new Event('lesgo:db'));
+  return modul;
 }
-export const cariModulGabung = (id) => modulGabung().find((m) => m.id === id);
+
+export function modulGabung() {
+  return modul;
+}
+
+export const cariModulGabung = (id) => modul.find((item) => item.id === id);
