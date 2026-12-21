@@ -10,9 +10,12 @@ tetap memakai JavaScript:
 - `/modul/:id` — editor kode/blok dan menjalankan kode.
 - `/siswa/tugas/:id` — editor jawaban dan pengumpulan tugas.
 
+`assets/js/` hanya berisi JavaScript untuk dua editor tersebut dan formulir
+tugas guru.
+
 Dokumen ini mengikuti keputusan teknis terbaru: API tetap berada di
 `lesgo/api/lib.php`, halaman PHP memanggil `api_dispatch()` langsung, dan
-halaman yang belum dimigrasi tetap tersedia di `/app/`. Rute pada tabel sudah
+semua halaman sudah dirender PHP. Rute pada tabel sudah
 memakai nama berkas yang ada sekarang. Kedua skrip E2E sudah dijalankan setelah
 reset database pengembangan dan seluruh skenario yang dicakup lulus.
 
@@ -58,8 +61,8 @@ Identitas pengguna tunggal disimpan di `$_SESSION['user_id']`. Login dan daftar
 memanggil `session_regenerate_id(true)`; logout menghapus `user_id`.
 
 Cookie `lesgo_session` memakai `HttpOnly`, `SameSite=Lax`, jalur aplikasi, dan
-`Secure` saat HTTPS. `api/index.php`, halaman PHP, serta shell lama di `/app/`
-memanggil `lesgo_start_session()` yang sama. Tidak ada lagi `api_session_key()`,
+`Secure` saat HTTPS. `api/index.php` dan halaman PHP memanggil
+`lesgo_start_session()` yang sama. Tidak ada lagi `api_session_key()`,
 `$_SESSION['user_ids']`, `sessionToken()`, atau header `X-LesGo-Session`.
 
 Token CSRF disimpan di `$_SESSION['csrf']`. Halaman menampilkan token pada meta
@@ -85,7 +88,7 @@ Gunakan layout yang sudah tersedia:
   memang diperlukan, dan penutup dokumen HTML.
 
 Setiap halaman merender isi di antara kedua include tersebut. Menu PHP memakai
-tautan path, misalnya `/siswa`; aplikasi lama tersedia di `/app/`. Status
+tautan path, misalnya `/siswa`. Status
 sukses/gagal setelah POST disimpan sebagai flash di sesi lalu ditampilkan di
 halaman tujuan. `header.php` juga memberi editor URL API yang benar saat
 halaman dibuka pada rute bertingkat.
@@ -136,8 +139,8 @@ Urutan yang disarankan dari sederhana ke kompleks:
 
 1. **Fondasi bersama (Tahap A)** — `api/lib.php`, penangan JSON tipis,
    `api_dispatch()`, sesi tunggal, CSRF, front controller, rewrite URL,
-   `router.php`, layout bersama, flash, dan jalur legacy `/app/`. Uji satu GET,
-   POST dengan/tanpa CSRF, login, logout, dan shell lama terlebih dahulu.
+   `router.php`, layout bersama, dan flash. Uji satu GET,
+   POST dengan/tanpa CSRF, login, logout, dan shell editor terlebih dahulu.
 2. **Beranda `/`** — render daftar modul dan progres; risiko rendah.
 3. **Masuk `/masuk`** — form login, sesi, redirect; risiko rendah.
 4. **Daftar `/daftar`** — siswa dan guru; risiko sedang.

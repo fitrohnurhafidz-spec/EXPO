@@ -5,7 +5,7 @@ Tidak ada build: tanpa Node, npm, Vite, atau React.
 
 ## Menjalankan
 - Jalankan `php -S 127.0.0.1:8000 router.php` di folder ini, lalu buka http://127.0.0.1:8000.
-- Di Apache, aktifkan `mod_rewrite` dan izinkan `.htaccess`; URL yang belum dimigrasi tetap tersedia di `/app/`.
+- Di Apache, aktifkan `mod_rewrite` dan izinkan `.htaccess`.
 - Butuh internet untuk: font Plus Jakarta Sans, editor kode (CodeMirror 5), editor blok SD (Blockly), dan Python (Pyodide).
   Alamat pustaka ada di `assets/js/config.js`; ganti ke salinan lokal untuk mode offline.
 
@@ -22,17 +22,15 @@ Reset menghapus data lokal di database `lesgo` lalu membuat ulang data seed.
 
 ## Struktur
 - `index.php` — front controller untuk rute halaman PHP.
-- `app/index.php` — shell aplikasi JavaScript lama, tersedia di `/app/`.
 - `router.php` dan `.htaccess` — routing untuk server PHP bawaan dan Apache.
 - `includes/` — helper, header, dan footer halaman PHP.
 - `pages/` — halaman PHP untuk beranda, login/daftar, akun, siswa, guru, dan admin.
 - `api/index.php` — penangan endpoint JSON; `api/lib.php` berisi helper dan `api_dispatch()`.
 - Sesi login memakai cookie PHP `lesgo_session`; permintaan yang mengubah data perlu token CSRF.
 - `assets/css/style.css` — CSS biasa (hasil kompilasi Tailwind versi lama, nama kelas sama) + gaya editor.
-- `assets/js/app.js` — router hash untuk aplikasi lama di `/app/`; rute utama kini dirender PHP.
-- `/modul/:id` dan `/siswa/tugas/:id` memakai shell PHP dengan editor JavaScript lama.
+- `assets/js/` — JavaScript untuk dua editor (`/modul/:id` dan `/siswa/tugas/:id`) serta formulir tugas guru; tidak ada router aplikasi lama.
 - `assets/js/lib/vdom.js` — mesin tampilan mini pengganti React (fokus dan isi input tidak hilang saat data berubah).
-- `assets/js/pages/`, `components/`, `lib/` — halaman, komponen, utilitas (nama berkas mengikuti versi React).
+- `assets/js/pages/modul.js` dan `assets/js/pages/siswa/tugas.js` — halaman editor yang dipanggil oleh shell PHP.
 - `assets/js/api/` dan `data/` — klien API dan data modul belajar.
 - `api/koneksi.php` — koneksi database MySQL memakai PDO.
 
@@ -49,4 +47,4 @@ Reset menghapus data lokal di database `lesgo` lalu membuat ulang data seed.
 - Dashboard siswa dan guru kini punya kartu **+**: siswa menuju `/siswa/gabung` (masuk kelas), guru menuju `/guru/buat` (buat kelas). Kode identitas dan jenjang siswa ada di halaman **Akun**.
 - Editor blok (SD): scrollbar utama dimatikan (area kerja digeser dengan drag), gambar Blockly diambil dari paket yang sama (`media/`), dan CSS menghormati atribut `display="none"` Blockly agar scrollbar flyout tidak tertinggal.
 - Tampilan responsif untuk HP dan tablet: menu hamburger di bawah 1024px (`components/layout.js`), tab yang bisa digeser, tabel yang menggulir ke samping, dan grid yang menyesuaikan lebar layar. Aturannya ada di bagian **RESPONSIF** paling bawah `assets/css/style.css`.
-- Responsif tahap 2 (laptop, tablet, HP; semua halaman siswa, guru, admin, dan publik): tabel (log audit, pengguna, kelas admin, siswa dan penilaian guru) tampil sebagai **kartu** di bawah 768px sehingga tidak perlu digeser ke samping. Label tiap sel diisi otomatis dari judul kolom oleh `assets/js/lib/tabel.js` (dipasang di `app.js`), jadi tabel baru ikut tanpa perubahan di halaman. Aturan CSS ada di bagian **RESPONSIF TAHAP 2** paling bawah `style.css`. Tautan kembali dan logo juga diperbesar untuk layar sentuh.
+- Responsif tahap 2 (laptop, tablet, HP; semua halaman siswa, guru, admin, dan publik): tabel (log audit, pengguna, kelas admin, siswa dan penilaian guru) tampil sebagai **kartu** di bawah 768px sehingga tidak perlu digeser ke samping. Aturan CSS ada di bagian **RESPONSIF TAHAP 2** paling bawah `style.css`. Tautan kembali dan logo juga diperbesar untuk layar sentuh.
