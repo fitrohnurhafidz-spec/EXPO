@@ -148,10 +148,5 @@ if ($route !== null) {
     exit;
 }
 
-$query = $_SERVER['QUERY_STRING'] ?? '';
-$legacyRoute = legacy_url($requestPath);
-if ($query !== '') {
-    $legacyRoute .= '?' . $query;
-}
-header('Location: ' . $legacyRoute, true, 302);
+http_response_code(404);
 exit;

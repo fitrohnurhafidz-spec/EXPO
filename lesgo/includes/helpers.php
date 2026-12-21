@@ -64,12 +64,6 @@ function aset(string $path): string
     return $assetUrl;
 }
 
-/* Menghasilkan tautan ke rute yang masih ditangani aplikasi JavaScript lama. */
-function legacy_url(string $route = '/'): string
-{
-    return url('app/') . '#' . ($route === '/' ? '/' : '/' . ltrim($route, '/'));
-}
-
 /* Menyimpan pesan untuk ditampilkan setelah pengalihan halaman. */
 function flash_set(string $type, string $message): void
 {
