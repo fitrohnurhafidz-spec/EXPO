@@ -61,6 +61,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $apiAction = 'teacher.classIndicators'; $apiMethod = 'PUT'; $data = ['kelasId' => $id, 'indikator' => $_POST['indikator'] ?? []]; break;
         case 'reset-password':
             $apiAction = 'teacher.classPassword'; $apiMethod = 'PATCH'; $data = ['kelasId' => $id, 'pw' => $_POST['pw'] ?? '']; break;
+        case 'arsip-kelas':
+            $apiAction = 'teacher.archiveClass'; $apiMethod = 'PATCH'; $data = ['id' => $id]; $target = '/guru/kelas/' . $id; break;
+        case 'rekomendasi-naik':
+            $apiAction = 'teacher.recommendPromotion'; $apiMethod = 'POST'; $data = ['siswaId' => (int)($_POST['siswaId'] ?? 0), 'catatan' => $_POST['catatan'] ?? '']; break;
         case 'hapus-kelas':
             $apiAction = 'teacher.deleteClass'; $apiMethod = 'DELETE'; $data = ['id' => $id]; $target = '/guru'; break;
         default:
@@ -80,6 +84,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'ubah-indikator' => 'Indikator kurikulum kelas diperbarui.',
             'reset-password' => 'Password kelas diganti. Siswa diminta masuk ulang dengan password baru; data mereka tidak berubah.',
             'hapus-kelas' => 'Kelas berhasil dihapus.',
+            'arsip-kelas' => 'Kelas diarsipkan. Sekarang kelas hanya bisa dibaca.',
+            'rekomendasi-naik' => 'Rekomendasi naik jenjang dikirim ke admin.',
         ][$formAction];
         flash_set('success', $success);
     } catch (LesGoApiError $error) {
@@ -102,19 +108,21 @@ require __DIR__ . '/../includes/header.php';
   <?php if (!$data): ?>
     <div class="grid gap-3"><h1 class="text-2xl font-bold">Kelas tidak ditemukan</h1><a class="btn btn-primary w-fit" href="<?= e(url('/guru')) ?>">Ke dashboard</a></div>
   <?php else: ?>
-    <?php $kelas = $data['kelas']; $isSd = $kelas['jenjang'] === 'sd'; ?>
+    <?php $kelas = $data['kelas']; $isSd = $kelas['jenjang'] === 'sd'; $arsip = !empty($kelas['arsip']); ?>
     <a class="text-sm text-brand no-underline" href="<?= e(url('/guru')) ?>">← Dashboard</a>
     <h1 class="text-3xl font-extrabold mt-1"><?= e($kelas['nama']) ?></h1>
     <p class="text-muted mb-5 flex flex-wrap items-center gap-2"><?= badge_html('blue', $jenjangNama[$kelas['jenjang']] ?? $kelas['jenjang']) ?><span class="text-sm"><?= $isSd ? 'Soal sandbox berupa susunan blok' : 'Soal sandbox berupa program yang diketik' ?></span></p>
     <?php if (!empty($kelas['indikator'])): ?><ul class="flex flex-wrap gap-1.5 list-none p-0 mb-5"><?php foreach ($kelas['indikator'] as $indikator): ?><li class="text-xs font-semibold text-navy bg-sky rounded-md px-2 py-0.5"><?= e($namaElemen[$indikator] ?? $indikator) ?></li><?php endforeach; ?></ul><?php endif; ?>
+    <?php if ($arsip): ?><div class="border rounded-lg px-3.5 py-2.5 text-sm bg-amber-50 text-amber-900 border-amber-200 mb-5" role="status"><?= badge_html('yellow', 'Kelas arsip') ?> Kelas ini hanya bisa dibaca. Soal, nilai, dan daftar siswa tetap tersimpan, tapi tidak bisa diubah atau dihapus.</div><?php endif; ?>
     <nav class="tabbar flex flex-wrap gap-1 border-b border-line mb-5" aria-label="Bagian halaman">
       <?php foreach ($tabs as $key => $label): ?><a class="px-4 py-2 font-semibold text-sm border-b-2 -mb-px no-underline <?= $tab === $key ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-navy' ?>" href="<?= e(url('/guru/kelas/' . $id . '?tab=' . $key)) ?>"><?= e($label) ?><?= $key === 'tunggu' && $data['menunggu'] ? ' ' . count($data['menunggu']) : '' ?></a><?php endforeach; ?>
     </nav>
 
+    <fieldset class="m-0 p-0 border-0 min-w-0" <?= $arsip ? 'disabled' : '' ?>>
     <?php if ($tab === 'siswa'): ?>
       <?php if (!$data['aktif']): ?><p class="text-muted">Belum ada siswa di kelas ini. Setujui permintaan di halaman tunggu.</p><?php else: ?>
         <div class="overflow-x-auto"><table class="w-full text-sm border border-line rounded-xl overflow-hidden"><thead class="bg-sky text-left"><tr><?php foreach (['Nama', 'Jenjang', 'Kode identitas', 'Status', ''] as $heading): ?><th class="p-3"><?= e($heading) ?></th><?php endforeach; ?></tr></thead><tbody>
-          <?php foreach ($data['aktif'] as $siswa): ?><tr class="border-t border-line"><td class="p-3 font-semibold"><?= e($siswa['nama']) ?><div class="text-xs text-muted font-normal"><?= e($siswa['email']) ?></div></td><td class="p-3"><?= e($jenjangNama[$siswa['jenjang']] ?? '-') ?></td><td class="p-3"><code><?= e($siswa['kodeSiswa']) ?></code></td><td class="p-3"><?= badge_html($siswa['masukUlang'] ? 'yellow' : 'green', $siswa['masukUlang'] ? 'Belum masuk ulang' : 'Aktif') ?></td><td class="p-3 text-right"><form method="post" onsubmit="return confirm('Keluarkan siswa ini dari kelas?')"><?= csrf_field() ?><input type="hidden" name="tab" value="siswa"><input type="hidden" name="aksi" value="keluarkan-siswa"><input type="hidden" name="anggotaId" value="<?= e($siswa['anggotaId']) ?>"><button class="btn btn-text btn-sm text-red-700" aria-label="<?= e('Keluarkan ' . $siswa['nama'] . ' dari kelas') ?>" type="submit">Keluarkan</button></form></td></tr><?php endforeach; ?>
+          <?php foreach ($data['aktif'] as $siswa): ?><tr class="border-t border-line"><td class="p-3 font-semibold"><?= e($siswa['nama']) ?><div class="text-xs text-muted font-normal"><?= e($siswa['email']) ?></div></td><td class="p-3"><?= e($jenjangNama[$siswa['jenjang']] ?? '-') ?></td><td class="p-3"><code><?= e($siswa['kodeSiswa']) ?></code></td><td class="p-3"><?= badge_html($siswa['masukUlang'] ? 'yellow' : 'green', $siswa['masukUlang'] ? 'Belum masuk ulang' : 'Aktif') ?></td><td class="p-3 text-right"><form method="post" onsubmit="return confirm('Keluarkan siswa ini dari kelas?')"><?= csrf_field() ?><input type="hidden" name="tab" value="siswa"><input type="hidden" name="aksi" value="keluarkan-siswa"><input type="hidden" name="anggotaId" value="<?= e($siswa['anggotaId']) ?>"><button class="btn btn-text btn-sm text-red-700" aria-label="<?= e('Keluarkan ' . $siswa['nama'] . ' dari kelas') ?>" type="submit">Keluarkan</button></form><?php if (!$arsip && $siswa['jenjang'] !== 'sma'): ?><form method="post" class="mt-1" onsubmit="return confirm('Rekomendasikan siswa ini naik jenjang? Admin yang memutuskan.')"><?= csrf_field() ?><input type="hidden" name="tab" value="siswa"><input type="hidden" name="aksi" value="rekomendasi-naik"><input type="hidden" name="siswaId" value="<?= e($siswa['siswaId']) ?>"><button class="btn btn-text btn-sm" type="submit">Rekomendasi naik jenjang</button></form><?php endif; ?></td></tr><?php endforeach; ?>
         </tbody></table></div>
       <?php endif; ?>
     <?php elseif ($tab === 'tunggu'): ?>
@@ -124,7 +132,7 @@ require __DIR__ . '/../includes/header.php';
       <?php endif; ?>
     <?php elseif ($tab === 'tugas'): ?>
       <?php if (empty($_GET['buat'])): ?>
-        <a class="btn btn-primary w-fit" href="<?= e(url('/guru/kelas/' . $id . '?tab=tugas&buat=1')) ?>">Buat soal baru</a>
+        <?php if (!$arsip): ?><a class="btn btn-primary w-fit" href="<?= e(url('/guru/kelas/' . $id . '?tab=tugas&buat=1')) ?>">Buat soal baru</a><?php endif; ?>
         <?php if (!$data['tugas']): ?><p class="text-muted mt-4">Belum ada soal. Klik "Buat soal baru" untuk membuat latihan sandbox bagi siswa.</p><?php else: ?>
           <div class="grid gap-3 mt-4"><?php foreach ($data['tugas'] as $tugas): ?><article class="panel flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-bold"><?= e($tugas['judul']) ?></h2><p class="text-sm text-muted"><?= e($namaBahasa[$tugas['bahasa']] ?? $tugas['bahasa']) ?> · <?= !empty($tugas['expected']) ? 'Pemeriksaan otomatis aktif' : 'Dinilai manual' ?> · <?= count(array_filter($data['kumpul'], static fn(array $submission): bool => $submission['tugasId'] === $tugas['id'])) ?>/<?= count($data['aktif']) ?> terkumpul</p></div><form method="post" onsubmit="return confirm('Hapus soal ini beserta semua jawaban siswa?')"><?= csrf_field() ?><input type="hidden" name="tab" value="tugas"><input type="hidden" name="aksi" value="hapus-tugas"><input type="hidden" name="id" value="<?= e($tugas['id']) ?>"><button class="btn btn-text btn-sm text-red-700" type="submit">Hapus</button></form></article><?php endforeach; ?></div>
         <?php endif; ?>
@@ -169,9 +177,11 @@ require __DIR__ . '/../includes/header.php';
         <form method="post" class="panel grid gap-3" novalidate><h2 class="text-xl font-bold">Identitas kelas</h2><div><span class="block text-sm font-semibold text-navy mb-1">ID kelas</span><p class="m-0"><code><?= e($kelas['kode']) ?></code></p><p class="text-xs text-muted mt-1">Bagikan ID kelas bersama password kelas hanya kepada siswa yang boleh masuk. ID kelas tidak ditampilkan di daftar kelas maupun di akun siswa.</p></div><?= csrf_field() ?><input type="hidden" name="tab" value="atur"><input type="hidden" name="aksi" value="ubah-nama"><label class="block"><span class="block text-sm font-semibold text-navy mb-1">Nama kelas</span><input class="<?= e(input_class()) ?>" name="nama" value="<?= e($kelas['nama']) ?>" required></label><button class="btn btn-primary w-fit" type="submit">Simpan nama kelas</button></form>
         <form method="post" class="panel grid gap-3" novalidate><h2 class="text-xl font-bold">Indikator kurikulum</h2><fieldset><legend class="text-sm font-semibold text-navy mb-1">Indikator yang menjadi fokus kelas (minimal satu)</legend><div class="grid md:grid-cols-3 gap-3"><?php foreach ($namaElemen as $code => $name): ?><label class="cursor-pointer border-2 border-line rounded-xl p-3 flex gap-2.5 items-start"><input type="checkbox" class="mt-1 w-4 h-4" name="indikator[]" value="<?= e($code) ?>" <?= in_array($code, $kelas['indikator'], true) ? 'checked' : '' ?>><span class="font-bold text-navy text-sm"><?= e($name) ?></span></label><?php endforeach; ?></div></fieldset><?= csrf_field() ?><input type="hidden" name="tab" value="atur"><input type="hidden" name="aksi" value="ubah-indikator"><button class="btn btn-primary w-fit" type="submit">Simpan indikator</button></form>
         <form method="post" class="panel grid gap-3" novalidate><h2 class="text-xl font-bold">Reset password kelas</h2><p class="text-sm text-muted">Lupa password kelas? Tetapkan yang baru. Siswa yang sudah ada harus masuk ulang dengan password baru, tanpa perlu persetujuan lagi, dan nilai mereka tetap.</p><?= csrf_field() ?><input type="hidden" name="tab" value="atur"><input type="hidden" name="aksi" value="reset-password"><label class="block"><span class="block text-sm font-semibold text-navy mb-1">Password kelas baru</span><input class="<?= e(input_class()) ?>" type="password" name="pw" autocomplete="new-password" required></label><button class="btn btn-primary w-fit" type="submit">Ganti password</button></form>
+        <?php if (!$arsip): ?><form method="post" class="panel grid gap-3" onsubmit="return confirm('Arsipkan kelas ini? Setelah diarsipkan, kelas tidak bisa diedit atau dihapus oleh guru.')"><h2 class="text-xl font-bold">Arsipkan kelas</h2><p class="text-sm text-muted">Untuk kelas yang masanya sudah berakhir. Soal, nilai, dan daftar siswa tetap tersimpan, tetapi kelas jadi hanya bisa dibaca dan tidak bisa dibuka kembali oleh guru. Hanya admin yang bisa menghapusnya.</p><?= csrf_field() ?><input type="hidden" name="tab" value="atur"><input type="hidden" name="aksi" value="arsip-kelas"><button class="btn btn-ghost w-fit" type="submit">Arsipkan kelas</button></form><?php endif; ?>
         <div class="panel grid gap-3 border-red-200"><h2 class="text-xl font-bold text-red-700">Hapus kelas</h2><p class="text-sm text-muted">Menghapus kelas akan mengeluarkan semua siswa secara otomatis dan menghapus soal serta nilai di kelas ini. Tindakan ini tidak bisa dibatalkan.</p><form method="post" onsubmit="return confirm('Hapus kelas ini? Semua siswa akan keluar otomatis.')"><?= csrf_field() ?><input type="hidden" name="tab" value="atur"><input type="hidden" name="aksi" value="hapus-kelas"><button class="btn bg-red-600 text-white hover:bg-red-700 w-fit" type="submit">Hapus kelas</button></form></div>
       </div>
     <?php endif; ?>
+    </fieldset>
   <?php endif; ?>
 </section>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

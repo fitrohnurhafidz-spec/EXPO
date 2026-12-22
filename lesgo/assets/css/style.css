@@ -1585,14 +1585,14 @@ code {
 /* Footer selalu menempel di dasar layar: bila isi halaman pendek, footer tetap di pojok paling bawah;
  * bila isi panjang, footer mengikuti di akhir isi. */
 html, body { min-height: 100%; }
-#root {
+body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
 }
-#root > main#utama { flex: 1 0 auto; width: 100%; }
-#root > footer { flex-shrink: 0; margin-top: auto; }
+body > main#utama { flex: 1 0 auto; width: 100%; }
+body > footer { flex-shrink: 0; margin-top: auto; }
 
 /* Kartu + (tambah kelas) di dashboard guru dan siswa */
 .kartu-tambah {
@@ -1632,7 +1632,28 @@ table td.whitespace-nowrap { overflow-wrap: normal; }
 
 /* --- Header dan menu hamburger --- */
 .nav-desktop, .aksi-desktop { display: none; }
-.status-chip { margin-left: auto; white-space: nowrap; }
+/* Avatar akun bulat + dropdown di navbar */
+.akun-menu { position: relative; margin-left: auto; flex: none; }
+.akun-menu + .menu-toggle { margin-left: 0; }
+.menu-toggle { margin-left: auto; }
+.avatar-btn {
+  display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; border-radius: 9999px;
+  background: #1f5fe0; color: #fff; font: 700 .9rem/1 inherit; cursor: pointer;
+}
+.avatar-btn:hover { background: #174bb5; }
+.akun-dropdown {
+  position: absolute; right: 0; top: calc(100% + .5rem); z-index: 30; width: 16rem; max-width: calc(100vw - 2rem);
+  background: #fff; border: 1px solid #d3e2fb; border-radius: .75rem; box-shadow: 0 10px 30px rgba(18, 35, 63, .15); padding: .5rem;
+}
+.akun-dropdown[hidden] { display: none; }
+.akun-info { padding: .5rem .75rem .75rem; border-bottom: 1px solid #d3e2fb; margin-bottom: .5rem; }
+.akun-info strong { display: block; overflow-wrap: anywhere; }
+.akun-info span { display: block; font-size: .8rem; color: #5b6b86; }
+.akun-dropdown a, .akun-dropdown button.akun-item {
+  display: block; width: 100%; text-align: left; padding: .5rem .75rem; border: 0; border-radius: .5rem; background: none;
+  font: inherit; font-weight: 600; color: #12233f; text-decoration: none; cursor: pointer;
+}
+.akun-dropdown a:hover, .akun-dropdown button.akun-item:hover { background: #eaf2ff; color: #1f5fe0; }
 .header-bar { gap: .75rem; }
 
 .menu-toggle {
@@ -1674,7 +1695,8 @@ table td.whitespace-nowrap { overflow-wrap: normal; }
 @media (min-width: 1024px) {
   .nav-desktop, .aksi-desktop { display: flex; }
   .nav-desktop { margin-left: auto; }
-  .status-chip { margin-left: 0; }
+  .akun-menu { margin-left: 0; }
+  .nav-desktop + .aksi-desktop, .nav-desktop + .akun-menu { margin-left: 0; }
   .header-bar { gap: 1.5rem; }
   .menu-toggle, .menu-mobile { display: none; }
 }
@@ -1736,7 +1758,6 @@ table td.whitespace-nowrap { overflow-wrap: normal; }
 /* HP sangat kecil (≤ 380px) */
 @media (max-width: 380px) {
   .text-4xl { font-size: 1.875rem; line-height: 2.25rem; }
-  .status-chip { padding-left: .5rem; padding-right: .5rem; font-size: .6875rem; }
   fieldset .grid-cols-3 { gap: .5rem; }
   fieldset .grid-cols-3 > label { padding: .5rem .25rem; }
 }
@@ -1790,3 +1811,7 @@ header a[aria-label^="LesGo"] { display: inline-flex; align-items: center; min-h
 @media (pointer: coarse) {
   .wrap > a.no-underline.text-brand { display: inline-flex; align-items: center; min-height: 2.75rem; }
 }
+
+/* Logo LesGo */
+.logo-header { display: block; height: 2.25rem; width: auto; }
+.logo-footer { display: block; height: 2rem; width: auto; margin-bottom: .75rem; }

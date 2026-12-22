@@ -37,3 +37,12 @@ Kode jenjang (`sd|smp|sma`) <-> jenjang.id_jenjang lewat jenjang.kode_jenjang. K
 | modul.js / modul.python {starter,solusi,petunjuk} | latihan_modul.{kode_awal,kode_solusi,petunjuk} per bahasa | |
 | modul.indikator[] {elemen,fase,deskripsi} | indikator_kurikulum | |
 | progres ('lesgo.selesai' = daftar id modul) | progres_belajar (id_pengguna, id_modul) | PERUBAHAN: sekarang per akun siswa, bukan per browser |
+
+## Tambahan: trial, arsip, naik jenjang
+| Konsep | Kolom / tabel | Catatan |
+|---|---|---|
+| Modul trial tamu | modul.trial (+ trial_unik, uk_modul_trial) | tepat 1 per jenjang; admin menggantinya lewat `admin.setTrialModule` |
+| Arsip kelas oleh guru | kelas.diarsipkan, kelas.tanggal_arsip | kelas hanya bisa dibaca semua orang; hanya admin yang boleh menghapus |
+| Arsip kelas milik siswa yang naik jenjang | anggota_kelas.arsip_siswa | hanya untuk siswa itu; kelas guru dan siswa lain tidak berubah |
+| Rekomendasi naik jenjang | rekomendasi_jenjang (id_siswa, id_guru, status) | guru mengusulkan, admin `admin.promoteStudent` / `admin.rejectPromotion` |
+| Jenjang siswa | pengguna.id_jenjang | tidak bisa diubah siswa sendiri; naik lewat `api_promote_student()` |

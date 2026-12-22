@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 $uriPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 $uriPath = is_string($uriPath) ? rawurldecode($uriPath) : '/';
-if (preg_match('~(?:^|/)\.(?:env(?:\.[^/]*)?|git)(?:/|$)~i', $uriPath)) {
+// berkas internal (SQL, tes, kode pustaka) tidak boleh diunduh lewat web
+if (preg_match('~(?:^|/)\.(?:env(?:\.[^/]*)?|git)(?:/|$)~i', $uriPath) || preg_match('~^/(?:database|tests|includes|pages|docs)/|^/api/(?:lib|env|koneksi|buat_admin)\.php$~i', $uriPath)) {
     http_response_code(403);
     exit;
 }

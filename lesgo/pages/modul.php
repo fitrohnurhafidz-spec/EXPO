@@ -17,7 +17,7 @@ if (!$module) {
 require __DIR__ . '/../includes/header.php';
 ?>
 <?php if (!$module): ?>
-  <section class="wrap py-16"><h1 class="text-3xl font-bold">Modul tidak ditemukan</h1><p class="text-muted mb-4">Periksa alamatnya, atau pilih modul dari daftar.</p><a class="btn btn-primary" href="<?= e(url('/#modul')) ?>">Ke daftar modul</a></section>
+  <section class="wrap py-16"><h1 class="text-3xl font-bold">Modul tidak ditemukan</h1><p class="text-muted mb-4">Periksa alamatnya, atau pilih modul dari daftar. <?= current_user() === null ? 'Tamu hanya bisa membuka modul trial; masuk untuk membuka modul lainnya.' : 'Modul ini mungkin bukan untuk jenjang akunmu.' ?></p><a class="btn btn-primary" href="<?= e(url('/#modul')) ?>">Ke daftar modul</a></section>
 <?php else: ?>
   <div id="editor-root" data-editor-page="modul" data-id="<?= e($moduleId) ?>" data-base="<?= e(url('/')) ?>" role="status" class="wrap py-10">Memuat…</div>
   <script type="module" src="<?= e(aset('assets/js/editor-shell.js')) ?>"></script>

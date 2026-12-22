@@ -281,7 +281,7 @@ function api_class_indicators(int $classId): array
 function api_class_row(int $classId): ?array
 {
     $stmt = api_db()->prepare(
-        'SELECT k.id_kelas, k.id_guru, k.nama_kelas, k.kode_kelas, k.versi_sandi, k.tanggal_dibuat,
+        'SELECT k.id_kelas, k.id_guru, k.nama_kelas, k.kode_kelas, k.versi_sandi, k.tanggal_dibuat, k.diarsipkan,
                 j.kode_jenjang, u.nama AS nama_guru
          FROM kelas k
          JOIN jenjang j ON j.id_jenjang = k.id_jenjang
@@ -358,6 +358,7 @@ function api_class_summary(array $row): array
         'indikator' => api_class_indicators($classId),
         'kode' => $row['kode_kelas'],
         'dibuat' => $row['tanggal_dibuat'],
+        'arsip' => (bool)$row['diarsipkan'],
         'aktif' => (int)($counts['aktif'] ?? 0),
         'menunggu' => (int)($counts['menunggu'] ?? 0),
         'tugas' => (int)$taskStmt->fetchColumn(),
@@ -420,7 +421,7 @@ function api_module(int $moduleId): ?array
     $db = api_db();
     $stmt = $db->prepare(
         'SELECT m.id_modul, m.kode_modul, m.judul, m.ringkasan, m.durasi, m.level,
-                m.ada_blok, m.materi, m.kunci_keluaran, m.urutan,
+                m.ada_blok, m.trial, m.materi, m.kunci_keluaran, m.urutan,
                 j.kode_jenjang, c.judul AS judul_override, c.ringkasan AS ringkasan_override,
                 c.durasi AS durasi_override, c.level AS level_override
          FROM modul m
@@ -478,19 +479,20 @@ function api_module(int $moduleId): ?array
         'materi' => api_decode($row['materi'], []),
         'expected' => api_decode($row['kunci_keluaran'], []),
         'blok' => (bool)$row['ada_blok'],
+        'trial' => (bool)$row['trial'],
         'indikator' => $indicators,
         'js' => $lessons['js'] ?? null,
         'python' => $lessons['python'] ?? null,
     ];
 }
 
-function api_modules(): array
+function api_modules(?array $viewer): array
 {
     $stmt = api_db()->query('SELECT id_modul FROM modul ORDER BY id_jenjang, urutan');
     $modules = [];
     foreach ($stmt->fetchAll() as $row) {
         $module = api_module((int)$row['id_modul']);
-        if ($module !== null) {
+        if ($module !== null && api_module_allowed($module, $viewer)) {
             $modules[] = $module;
         }
     }
@@ -508,7 +510,7 @@ function api_student_submission_for_task(int $taskId, int $studentId): ?array
 function api_class_membership(int $classId, int $studentId): ?array
 {
     $stmt = api_db()->prepare(
-        'SELECT a.id_anggota, a.status, a.versi_sandi, k.versi_sandi AS versi_kelas
+        'SELECT a.id_anggota, a.status, a.versi_sandi, a.arsip_siswa, k.diarsipkan, k.versi_sandi AS versi_kelas
          FROM anggota_kelas a JOIN kelas k ON k.id_kelas = a.id_kelas
          WHERE a.id_kelas = ? AND a.id_siswa = ?'
     );
@@ -603,6 +605,89 @@ function api_module_id(string $code): int
         api_fail(404, 'Modul tidak ditemukan.');
     }
     return (int)$id;
+}
+
+/* Kelas yang diarsipkan guru hanya boleh dibaca: tolak semua aksi ubah. */
+function api_block_archived(array $class): void
+{
+    if (!empty($class['diarsipkan'])) {
+        api_fail(409, 'Kelas ini sudah diarsipkan dan tidak bisa diubah.');
+    }
+}
+
+/* Kelas dianggap arsip bagi siswa bila diarsipkan guru ATAU siswa sudah naik jenjang. */
+function api_member_archived(array $membership): bool
+{
+    return !empty($membership['diarsipkan']) || !empty($membership['arsip_siswa']);
+}
+
+/* Siswa boleh membuka isi kelas bila sudah disetujui dan (kelas arsip, atau sandi kelas masih cocok). */
+function api_member_can_open(?array $membership): bool
+{
+    if (!$membership || $membership['status'] !== 'aktif') {
+        return false;
+    }
+    return api_member_archived($membership) || (int)$membership['versi_sandi'] === (int)$membership['versi_kelas'];
+}
+
+const API_JENJANG_BERIKUT = ['sd' => 'smp', 'smp' => 'sma'];
+
+/* Pengunjung saat ini: null = tamu. Dipakai untuk membatasi daftar modul. */
+function api_viewer(): ?array
+{
+    $id = (int)($_SESSION['user_id'] ?? 0);
+    if ($id < 1) {
+        return null;
+    }
+    $stmt = api_db()->prepare(
+        "SELECT u.peran, j.kode_jenjang FROM pengguna u
+         LEFT JOIN jenjang j ON j.id_jenjang = u.id_jenjang
+         WHERE u.id_pengguna = ? AND u.status_akun = 'aktif'"
+    );
+    $stmt->execute([$id]);
+    return $stmt->fetch() ?: null;
+}
+
+/* Aturan akses modul: tamu = modul trial, siswa = jenjangnya, guru dan admin = semua. */
+function api_module_allowed(array $module, ?array $viewer): bool
+{
+    if ($viewer === null) {
+        return !empty($module['trial']);
+    }
+    if ($viewer['peran'] === 'siswa') {
+        return $module['jenjang'] === $viewer['kode_jenjang'];
+    }
+    return true;
+}
+
+/* Naikkan siswa satu jenjang. Kelas lama jadi arsip milik siswa itu saja (kelas guru tidak berubah). */
+function api_promote_student(int $studentId): string
+{
+    $db = api_db();
+    $stmt = $db->prepare(
+        "SELECT u.nama, j.kode_jenjang FROM pengguna u
+         LEFT JOIN jenjang j ON j.id_jenjang = u.id_jenjang
+         WHERE u.id_pengguna = ? AND u.peran = 'siswa'"
+    );
+    $stmt->execute([$studentId]);
+    $student = $stmt->fetch();
+    if (!$student) {
+        api_fail(404, 'Siswa tidak ditemukan.');
+    }
+    $next = API_JENJANG_BERIKUT[$student['kode_jenjang'] ?? ''] ?? null;
+    if ($next === null) {
+        api_fail(409, 'Siswa sudah di jenjang tertinggi (SMA) atau belum punya jenjang.');
+    }
+    $db->beginTransaction();
+    $db->prepare('UPDATE pengguna SET id_jenjang = (SELECT id_jenjang FROM jenjang WHERE kode_jenjang = ?) WHERE id_pengguna = ?')
+        ->execute([$next, $studentId]);
+    $db->prepare("DELETE FROM anggota_kelas WHERE id_siswa = ? AND status = 'menunggu'")->execute([$studentId]);
+    $db->prepare('UPDATE anggota_kelas SET arsip_siswa = 1 WHERE id_siswa = ?')->execute([$studentId]);
+    $db->prepare("UPDATE rekomendasi_jenjang SET status = 'disetujui', tanggal_putus = CURRENT_TIMESTAMP WHERE id_siswa = ? AND status = 'menunggu'")
+        ->execute([$studentId]);
+    api_notify($studentId, 'Selamat! Kamu naik ke jenjang ' . strtoupper($next) . '. Kelas lamamu kini jadi arsip yang bisa dibaca.');
+    $db->commit();
+    return $next;
 }
 
 function api_dispatch(string $action, array $data): mixed
@@ -777,17 +862,6 @@ function api_dispatch(string $action, array $data): mixed
             $update->execute([password_hash($new, PASSWORD_DEFAULT), (int)$user['id_pengguna']]);
             return null;
 
-        case 'account.grade':
-            api_method('PATCH');
-            $user = api_require_user('siswa');
-            $grade = api_text($data['jenjang'] ?? '');
-            if (!in_array($grade, ['sd', 'smp', 'sma'], true)) {
-                api_fail(422, 'Pilih satu jenjang: SD, SMP, atau SMA.');
-            }
-            $stmt = $db->prepare('UPDATE pengguna SET id_jenjang = (SELECT id_jenjang FROM jenjang WHERE kode_jenjang = ?) WHERE id_pengguna = ?');
-            $stmt->execute([$grade, (int)$user['id_pengguna']]);
-            return null;
-
         case 'teacher.resubmit':
             api_method('PATCH');
             $user = api_require_user();
@@ -817,26 +891,18 @@ function api_dispatch(string $action, array $data): mixed
             $stmt->execute([(int)($data['id'] ?? 0), (int)$user['id_pengguna']]);
             return null;
 
-        case 'student.grade':
-            api_method('PATCH');
-            $user = api_require_user('siswa');
-            $grade = api_text($data['jenjang'] ?? '');
-            if (!in_array($grade, ['sd', 'smp', 'sma'], true)) {
-                api_fail(422, 'Pilih satu jenjang: SD, SMP, atau SMA.');
-            }
-            $stmt = $db->prepare('UPDATE pengguna SET id_jenjang = (SELECT id_jenjang FROM jenjang WHERE kode_jenjang = ?) WHERE id_pengguna = ?');
-            $stmt->execute([$grade, (int)$user['id_pengguna']]);
-            return null;
-
         case 'student.joinClass':
             api_method('POST');
             $user = api_require_user('siswa');
             $code = strtoupper(api_text($data['kode'] ?? ''));
-            $stmt = $db->prepare('SELECT id_kelas, nama_kelas, kata_sandi_kelas, versi_sandi FROM kelas WHERE kode_kelas = ?');
+            $stmt = $db->prepare('SELECT id_kelas, nama_kelas, kata_sandi_kelas, versi_sandi, diarsipkan FROM kelas WHERE kode_kelas = ?');
             $stmt->execute([$code]);
             $class = $stmt->fetch();
             if (!$class || !password_verify(api_text($data['pw'] ?? ''), $class['kata_sandi_kelas'])) {
                 api_fail(422, 'ID kelas atau password salah.');
+            }
+            if ($class['diarsipkan']) {
+                api_fail(409, 'Kelas ini sudah diarsipkan dan tidak menerima siswa baru.');
             }
             $membership = api_class_membership((int)$class['id_kelas'], (int)$user['id_pengguna']);
             if ($membership) {
@@ -866,6 +932,9 @@ function api_dispatch(string $action, array $data): mixed
             if (!$membership || !$class) {
                 api_fail(404, 'Kelas tidak ditemukan.');
             }
+            if (api_member_archived($membership)) {
+                api_fail(409, 'Kelas arsip tidak bisa dimasuki ulang.');
+            }
             $stmt = $db->prepare('SELECT kata_sandi_kelas, versi_sandi FROM kelas WHERE id_kelas = ?');
             $stmt->execute([$classId]);
             $row = $stmt->fetch();
@@ -879,6 +948,10 @@ function api_dispatch(string $action, array $data): mixed
         case 'student.leaveClass':
             api_method('DELETE');
             $user = api_require_user('siswa');
+            $membership = api_class_membership((int)($data['kelasId'] ?? 0), (int)$user['id_pengguna']);
+            if ($membership && api_member_archived($membership)) {
+                api_fail(409, 'Kelas arsip tidak bisa ditinggalkan atau dihapus.');
+            }
             $stmt = $db->prepare('DELETE FROM anggota_kelas WHERE id_kelas = ? AND id_siswa = ?');
             $stmt->execute([(int)($data['kelasId'] ?? 0), (int)$user['id_pengguna']]);
             return null;
@@ -887,7 +960,7 @@ function api_dispatch(string $action, array $data): mixed
             api_method('GET');
             $user = api_require_user('siswa');
             $stmt = $db->prepare(
-                'SELECT k.id_kelas, k.nama_kelas, k.versi_sandi, a.status, a.versi_sandi AS versi_anggota,
+                'SELECT k.id_kelas, k.nama_kelas, k.versi_sandi, k.diarsipkan, a.arsip_siswa, a.status, a.versi_sandi AS versi_anggota,
                         u.nama AS nama_guru, j.kode_jenjang
                  FROM anggota_kelas a
                  JOIN kelas k ON k.id_kelas = a.id_kelas
@@ -905,7 +978,8 @@ function api_dispatch(string $action, array $data): mixed
                     'indikator' => api_class_indicators((int)$row['id_kelas']),
                     'guru' => $row['nama_guru'],
                     'status' => $row['status'],
-                    'masukUlang' => $row['status'] === 'aktif' && (int)$row['versi_anggota'] !== (int)$row['versi_sandi'],
+                    'arsip' => (bool)($row['diarsipkan'] || $row['arsip_siswa']),
+                    'masukUlang' => !$row['diarsipkan'] && !$row['arsip_siswa'] && $row['status'] === 'aktif' && (int)$row['versi_anggota'] !== (int)$row['versi_sandi'],
                 ];
             }
             return $classes;
@@ -929,9 +1003,10 @@ function api_dispatch(string $action, array $data): mixed
             if ($membership['status'] === 'menunggu') {
                 return ['kelas' => $info, 'status' => 'menunggu', 'tugas' => []];
             }
-            if ((int)$membership['versi_sandi'] !== (int)$membership['versi_kelas']) {
+            if (!api_member_can_open($membership)) {
                 return ['kelas' => $info, 'status' => 'masukUlang', 'tugas' => []];
             }
+            $info['arsip'] = api_member_archived($membership);
             return ['kelas' => $info, 'status' => 'aktif', 'tugas' => api_class_task_list($classId, (int)$user['id_pengguna'])];
 
         case 'student.task':
@@ -942,7 +1017,7 @@ function api_dispatch(string $action, array $data): mixed
                 return null;
             }
             $membership = api_class_membership($task['kelasId'], (int)$user['id_pengguna']);
-            if (!$membership || $membership['status'] !== 'aktif' || (int)$membership['versi_sandi'] !== (int)$membership['versi_kelas']) {
+            if (!api_member_can_open($membership)) {
                 return null;
             }
             $submission = api_student_submission_for_task($task['id'], (int)$user['id_pengguna']);
@@ -951,6 +1026,7 @@ function api_dispatch(string $action, array $data): mixed
             $class = api_class_row((int)api_task_row((int)($data['id'] ?? 0))['kelasId']);
             return [
                 'tugas' => $task + ['adaKunci' => $hasKey],
+                'arsip' => api_member_archived($membership),
                 'kelasNama' => $class['nama_kelas'],
                 'kumpul' => $submission,
             ];
@@ -964,8 +1040,11 @@ function api_dispatch(string $action, array $data): mixed
                 api_fail(404, 'Tugas tidak ditemukan.');
             }
             $membership = api_class_membership($task['kelasId'], (int)$user['id_pengguna']);
-            if (!$membership || $membership['status'] !== 'aktif' || (int)$membership['versi_sandi'] !== (int)$membership['versi_kelas']) {
+            if (!api_member_can_open($membership)) {
                 api_fail(403, 'Kamu tidak punya akses ke tugas ini.');
+            }
+            if (api_member_archived($membership)) {
+                api_fail(409, 'Kelas ini arsip, tugas tidak bisa dikumpulkan lagi.');
             }
             $existing = api_student_submission_for_task($taskId, (int)$user['id_pengguna']);
             if ($existing && $existing['nilai'] !== null) {
@@ -1042,7 +1121,7 @@ function api_dispatch(string $action, array $data): mixed
             $user = api_require_user('guru', true);
             $memberId = (int)($data['id'] ?? 0);
             $stmt = $db->prepare(
-                "SELECT a.id_anggota, a.id_siswa, k.id_kelas, k.nama_kelas, k.versi_sandi
+                "SELECT a.id_anggota, a.id_siswa, k.id_kelas, k.nama_kelas, k.versi_sandi, k.diarsipkan
                  FROM anggota_kelas a JOIN kelas k ON k.id_kelas = a.id_kelas
                  WHERE a.id_anggota = ? AND k.id_guru = ? AND a.status = 'menunggu'"
             );
@@ -1051,6 +1130,7 @@ function api_dispatch(string $action, array $data): mixed
             if (!$row) {
                 api_fail(404, 'Data tidak ditemukan.');
             }
+            api_block_archived($row);
             $update = $db->prepare("UPDATE anggota_kelas SET status = 'aktif', versi_sandi = ? WHERE id_anggota = ?");
             $update->execute([(int)$row['versi_sandi'], $memberId]);
             api_notify((int)$row['id_siswa'], 'Kamu disetujui masuk ke kelas ' . $row['nama_kelas'] . '.');
@@ -1061,7 +1141,7 @@ function api_dispatch(string $action, array $data): mixed
             $user = api_require_user('guru', true);
             $memberId = (int)($data['id'] ?? 0);
             $stmt = $db->prepare(
-                'SELECT a.id_anggota, a.id_siswa, k.nama_kelas
+                'SELECT a.id_anggota, a.id_siswa, k.nama_kelas, k.diarsipkan
                  FROM anggota_kelas a JOIN kelas k ON k.id_kelas = a.id_kelas
                  WHERE a.id_anggota = ? AND k.id_guru = ?'
             );
@@ -1070,6 +1150,7 @@ function api_dispatch(string $action, array $data): mixed
             if (!$row) {
                 api_fail(404, 'Data tidak ditemukan.');
             }
+            api_block_archived($row);
             $delete = $db->prepare('DELETE FROM anggota_kelas WHERE id_anggota = ?');
             $delete->execute([$memberId]);
             api_notify((int)$row['id_siswa'], 'Permintaan masuk ke kelas ' . $row['nama_kelas'] . ' tidak disetujui.');
@@ -1080,7 +1161,7 @@ function api_dispatch(string $action, array $data): mixed
             $user = api_require_user('guru', true);
             $memberId = (int)($data['id'] ?? 0);
             $stmt = $db->prepare(
-                "SELECT a.id_anggota, a.id_siswa, k.nama_kelas
+                "SELECT a.id_anggota, a.id_siswa, k.nama_kelas, k.diarsipkan
                  FROM anggota_kelas a JOIN kelas k ON k.id_kelas = a.id_kelas
                  WHERE a.id_anggota = ? AND k.id_guru = ? AND a.status = 'aktif'"
             );
@@ -1089,6 +1170,7 @@ function api_dispatch(string $action, array $data): mixed
             if (!$row) {
                 api_fail(404, 'Data tidak ditemukan.');
             }
+            api_block_archived($row);
             $delete = $db->prepare('DELETE FROM anggota_kelas WHERE id_anggota = ?');
             $delete->execute([$memberId]);
             api_notify((int)$row['id_siswa'], 'Kamu dikeluarkan dari kelas ' . $row['nama_kelas'] . '.');
@@ -1101,11 +1183,13 @@ function api_dispatch(string $action, array $data): mixed
             if ($name === '') {
                 api_fail(422, 'Nama kelas wajib diisi.');
             }
-            $stmt = $db->prepare('UPDATE kelas SET nama_kelas = ? WHERE id_kelas = ? AND id_guru = ?');
-            $stmt->execute([$name, (int)($data['kelasId'] ?? 0), (int)$user['id_pengguna']]);
-            if ($stmt->rowCount() === 0 && !api_class_row((int)($data['kelasId'] ?? 0))) {
+            $class = api_class_row((int)($data['kelasId'] ?? 0));
+            if (!$class || (int)$class['id_guru'] !== (int)$user['id_pengguna']) {
                 api_fail(404, 'Kelas tidak ditemukan.');
             }
+            api_block_archived($class);
+            $stmt = $db->prepare('UPDATE kelas SET nama_kelas = ? WHERE id_kelas = ?');
+            $stmt->execute([$name, (int)$class['id_kelas']]);
             return null;
 
         case 'teacher.classIndicators':
@@ -1116,6 +1200,7 @@ function api_dispatch(string $action, array $data): mixed
             if (!$class || (int)$class['id_guru'] !== (int)$user['id_pengguna']) {
                 api_fail(404, 'Kelas tidak ditemukan.');
             }
+            api_block_archived($class);
             $codes = api_element_codes(is_array($data['indikator'] ?? null) ? $data['indikator'] : []);
             $db->beginTransaction();
             $delete = $db->prepare('DELETE FROM kelas_elemen WHERE id_kelas = ?');
@@ -1139,6 +1224,7 @@ function api_dispatch(string $action, array $data): mixed
             if (!$class || (int)$class['id_guru'] !== (int)$user['id_pengguna']) {
                 api_fail(404, 'Kelas tidak ditemukan.');
             }
+            api_block_archived($class);
             $stmt = $db->prepare('UPDATE kelas SET kata_sandi_kelas = ?, versi_sandi = versi_sandi + 1 WHERE id_kelas = ?');
             $stmt->execute([password_hash($password, PASSWORD_DEFAULT), $classId]);
             $members = $db->prepare("SELECT id_siswa FROM anggota_kelas WHERE id_kelas = ? AND status = 'aktif'");
@@ -1156,6 +1242,7 @@ function api_dispatch(string $action, array $data): mixed
             if (!$class || (int)$class['id_guru'] !== (int)$user['id_pengguna']) {
                 api_fail(404, 'Kelas tidak ditemukan.');
             }
+            api_block_archived($class);
             $db->beginTransaction();
             api_delete_class($classId, 'dihapus oleh guru');
             $db->commit();
@@ -1169,6 +1256,7 @@ function api_dispatch(string $action, array $data): mixed
             if (!$class || (int)$class['id_guru'] !== (int)$user['id_pengguna']) {
                 api_fail(404, 'Kelas tidak ditemukan.');
             }
+            api_block_archived($class);
             $title = api_text($data['judul'] ?? '');
             if ($title === '') {
                 api_fail(422, 'Judul soal wajib diisi.');
@@ -1208,6 +1296,7 @@ function api_dispatch(string $action, array $data): mixed
             if (!$class || (int)$class['id_guru'] !== (int)$user['id_pengguna']) {
                 api_fail(404, 'Soal tidak ditemukan.');
             }
+            api_block_archived($class);
             $stmt = $db->prepare('DELETE FROM tugas WHERE id_tugas = ?');
             $stmt->execute([$task['id']]);
             return null;
@@ -1221,15 +1310,17 @@ function api_dispatch(string $action, array $data): mixed
                 api_fail(422, 'Nilai harus berupa angka 0–100.');
             }
             $stmt = $db->prepare(
-                'SELECT p.id_pengumpulan FROM pengumpulan_tugas p
+                'SELECT p.id_pengumpulan, k.diarsipkan FROM pengumpulan_tugas p
                  JOIN tugas t ON t.id_tugas = p.id_tugas
                  JOIN kelas k ON k.id_kelas = t.id_kelas
                  WHERE p.id_pengumpulan = ? AND k.id_guru = ?'
             );
             $stmt->execute([$submissionId, (int)$user['id_pengguna']]);
-            if (!$stmt->fetchColumn()) {
+            $submission = $stmt->fetch();
+            if (!$submission) {
                 api_fail(404, 'Pengumpulan tidak ditemukan.');
             }
+            api_block_archived($submission);
             $update = $db->prepare(
                 'UPDATE pengumpulan_tugas SET nilai = ?, komentar = ?, tanggal_dinilai = CURRENT_TIMESTAMP
                  WHERE id_pengumpulan = ?'
@@ -1237,9 +1328,56 @@ function api_dispatch(string $action, array $data): mixed
             $update->execute([(float)$value, api_text($data['komentar'] ?? ''), $submissionId]);
             return null;
 
+        case 'teacher.archiveClass':
+            api_method('PATCH');
+            $user = api_require_user('guru', true);
+            $class = api_class_row((int)($data['id'] ?? 0));
+            if (!$class || (int)$class['id_guru'] !== (int)$user['id_pengguna']) {
+                api_fail(404, 'Kelas tidak ditemukan.');
+            }
+            api_block_archived($class);
+            $db->beginTransaction();
+            $db->prepare('UPDATE kelas SET diarsipkan = 1, tanggal_arsip = CURRENT_TIMESTAMP WHERE id_kelas = ?')->execute([(int)$class['id_kelas']]);
+            $members = $db->prepare('SELECT id_siswa FROM anggota_kelas WHERE id_kelas = ?');
+            $members->execute([(int)$class['id_kelas']]);
+            foreach ($members->fetchAll() as $member) {
+                api_notify((int)$member['id_siswa'], 'Kelas ' . $class['nama_kelas'] . ' diarsipkan guru. Isinya masih bisa dibaca, tapi tidak bisa diubah.');
+            }
+            $db->commit();
+            return null;
+
+        case 'teacher.recommendPromotion':
+            api_method('POST');
+            $user = api_require_user('guru', true);
+            $studentId = (int)($data['siswaId'] ?? 0);
+            $stmt = $db->prepare(
+                "SELECT j.kode_jenjang FROM anggota_kelas a
+                 JOIN kelas k ON k.id_kelas = a.id_kelas
+                 JOIN pengguna u ON u.id_pengguna = a.id_siswa
+                 LEFT JOIN jenjang j ON j.id_jenjang = u.id_jenjang
+                 WHERE a.id_siswa = ? AND k.id_guru = ? AND a.status = 'aktif'
+                   AND a.arsip_siswa = 0 AND k.diarsipkan = 0"
+            );
+            $stmt->execute([$studentId, (int)$user['id_pengguna']]);
+            $grade = $stmt->fetchColumn();
+            if ($grade === false) {
+                api_fail(404, 'Siswa bukan anggota aktif kelasmu.');
+            }
+            if (!isset(API_JENJANG_BERIKUT[$grade])) {
+                api_fail(409, 'Siswa sudah di jenjang tertinggi.');
+            }
+            $dup = $db->prepare("SELECT 1 FROM rekomendasi_jenjang WHERE id_siswa = ? AND id_guru = ? AND status = 'menunggu'");
+            $dup->execute([$studentId, (int)$user['id_pengguna']]);
+            if ($dup->fetchColumn()) {
+                api_fail(409, 'Rekomendasi untuk siswa ini sudah dikirim. Tunggu keputusan admin.');
+            }
+            $db->prepare('INSERT INTO rekomendasi_jenjang (id_siswa, id_guru, catatan) VALUES (?, ?, ?)')
+                ->execute([$studentId, (int)$user['id_pengguna'], api_text($data['catatan'] ?? '')]);
+            return null;
+
         case 'modules.list':
             api_method('GET');
-            return api_modules();
+            return api_modules(api_viewer());
 
         case 'progress.list':
             api_method('GET');
@@ -1255,6 +1393,10 @@ function api_dispatch(string $action, array $data): mixed
             api_method('POST');
             $user = api_require_user('siswa');
             $moduleId = api_module_id(api_text($data['id'] ?? ''));
+            $module = api_module($moduleId);
+            if (!$module || !api_module_allowed($module, api_viewer())) {
+                api_fail(403, 'Modul ini tidak tersedia untuk jenjangmu.');
+            }
             $stmt = $db->prepare(
                 'INSERT INTO progres_belajar (id_pengguna, id_modul, tanggal_selesai)
                      VALUES (?, ?, CURRENT_DATE)
@@ -1529,6 +1671,63 @@ function api_dispatch(string $action, array $data): mixed
             $db->beginTransaction();
             api_delete_class($classId, 'dihapus oleh admin');
             api_audit($admin, 'Hapus kelas', $class['nama_kelas'] . ' (' . $class['kode_kelas'] . ')');
+            $db->commit();
+            return null;
+
+        case 'admin.promotions':
+            api_method('GET');
+            api_require_user('admin');
+            $rows = $db->query(
+                "SELECT r.id_rekomendasi, r.id_siswa, r.catatan, r.tanggal_dibuat,
+                        s.nama AS nama_siswa, j.kode_jenjang, g.nama AS nama_guru
+                 FROM rekomendasi_jenjang r
+                 JOIN pengguna s ON s.id_pengguna = r.id_siswa
+                 JOIN pengguna g ON g.id_pengguna = r.id_guru
+                 LEFT JOIN jenjang j ON j.id_jenjang = s.id_jenjang
+                 WHERE r.status = 'menunggu' ORDER BY r.tanggal_dibuat"
+            )->fetchAll();
+            return array_map(static fn(array $r): array => [
+                'id' => (int)$r['id_rekomendasi'],
+                'siswaId' => (int)$r['id_siswa'],
+                'siswa' => $r['nama_siswa'],
+                'jenjang' => $r['kode_jenjang'],
+                'tujuan' => API_JENJANG_BERIKUT[$r['kode_jenjang'] ?? ''] ?? null,
+                'guru' => $r['nama_guru'],
+                'catatan' => $r['catatan'] ?? '',
+                'waktu' => $r['tanggal_dibuat'],
+            ], $rows);
+
+        case 'admin.promoteStudent':
+            api_method('POST');
+            $admin = api_require_user('admin');
+            $studentId = (int)($data['id'] ?? 0);
+            $next = api_promote_student($studentId);
+            api_audit($admin, 'Naikkan jenjang siswa', 'ID pengguna ' . $studentId, 'Menjadi ' . strtoupper($next));
+            return null;
+
+        case 'admin.rejectPromotion':
+            api_method('POST');
+            $admin = api_require_user('admin');
+            $stmt = $db->prepare("UPDATE rekomendasi_jenjang SET status = 'ditolak', tanggal_putus = CURRENT_TIMESTAMP WHERE id_rekomendasi = ? AND status = 'menunggu'");
+            $stmt->execute([(int)($data['id'] ?? 0)]);
+            if ($stmt->rowCount() === 0) {
+                api_fail(404, 'Rekomendasi tidak ditemukan.');
+            }
+            api_audit($admin, 'Tolak rekomendasi naik jenjang', 'ID rekomendasi ' . (int)($data['id'] ?? 0));
+            return null;
+
+        case 'admin.setTrialModule':
+            api_method('POST');
+            $admin = api_require_user('admin');
+            $code = api_text($data['id'] ?? '');
+            $moduleId = api_module_id($code);
+            $gradeId = $db->prepare('SELECT id_jenjang FROM modul WHERE id_modul = ?');
+            $gradeId->execute([$moduleId]);
+            $db->beginTransaction();
+            // nonaktifkan trial lama di jenjang yang sama dulu, supaya selalu tepat 1 per jenjang
+            $db->prepare('UPDATE modul SET trial = 0 WHERE id_jenjang = ?')->execute([(int)$gradeId->fetchColumn()]);
+            $db->prepare('UPDATE modul SET trial = 1 WHERE id_modul = ?')->execute([$moduleId]);
+            api_audit($admin, 'Tetapkan modul trial', $code);
             $db->commit();
             return null;
 

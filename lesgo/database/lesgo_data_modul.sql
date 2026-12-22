@@ -306,3 +306,6 @@ print(neuron(1, 1))
 INSERT INTO indikator_kurikulum (id_modul, kode_elemen, fase, deskripsi) VALUES ((SELECT id_modul FROM modul WHERE kode_modul='sma-3'), 'LE', 'Fase E', 'Memahami cara kerja model KA sederhana serta peran data dan bobot.');
 INSERT INTO indikator_kurikulum (id_modul, kode_elemen, fase, deskripsi) VALUES ((SELECT id_modul FROM modul WHERE kode_modul='sma-3'), 'PP', 'Fase E', 'Membangun dan menguji model KA sederhana untuk tugas tertentu.');
 
+
+-- Modul pertama tiap jenjang jadi trial untuk tamu (admin bisa menggantinya di panel).
+UPDATE modul SET trial = 1 WHERE urutan = 1;

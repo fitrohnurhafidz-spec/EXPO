@@ -76,10 +76,6 @@ export async function hapusNotif(id) {
   emitSessionChange(await sesiUser());
 }
 
-export async function ubahJenjang(jenjang) {
-  return request('student.grade', 'PATCH', { jenjang });
-}
-
 export async function gabungKelas(data) {
   return request('student.joinClass', 'POST', data);
 }

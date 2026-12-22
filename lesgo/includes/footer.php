@@ -7,7 +7,8 @@ require_once __DIR__ . '/helpers.php';
 </main>
 <footer class="bg-navy text-blue-100 py-8 text-sm">
   <div class="wrap">
-    <p class="mb-1"><strong class="text-white">LesGo</strong> — platform belajar coding dan AI untuk SD, SMP, dan SMA.</p>
+    <img src="<?= e(aset('assets/img/logo-gelap.svg')) ?>" alt="LesGo" class="logo-footer">
+    <p class="mb-1">Platform belajar coding dan AI untuk SD, SMP, dan SMA.</p>
     <p class="text-blue-300">Draf pemetaan indikator mengacu pada Capaian Pembelajaran Koding dan KA (Kemendikdasmen).</p>
   </div>
 </footer>
@@ -24,8 +25,20 @@ require_once __DIR__ . '/helpers.php';
   menuPonsel?.addEventListener('click', (event) => {
     if (event.target.closest('a, button')) aturMenu(false);
   });
+  const tombolAkun = document.getElementById('akun-tombol');
+  const menuAkun = document.getElementById('akun-dropdown');
+  const aturAkun = (buka) => {
+    if (!tombolAkun || !menuAkun) return;
+    tombolAkun.setAttribute('aria-expanded', String(buka));
+    menuAkun.hidden = !buka;
+  };
+  tombolAkun?.addEventListener('click', () => aturAkun(menuAkun.hidden));
+  // klik di luar dropdown menutupnya
+  document.addEventListener('click', (event) => {
+    if (menuAkun && !event.target.closest('.akun-menu')) aturAkun(false);
+  });
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') aturMenu(false);
+    if (event.key === 'Escape') { aturMenu(false); aturAkun(false); }
   });
 </script>
 </body>

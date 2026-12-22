@@ -12,6 +12,7 @@ $pilih = in_array($_GET['jenjang'] ?? '', ['sd', 'smp', 'sma'], true) ? $_GET['j
 $terlihat = array_values(array_filter($modul, static fn(array $item): bool => $pilih === '' || $item['jenjang'] === $pilih));
 $jumlahSelesai = count(array_intersect($selesai, array_column($modul, 'id')));
 $jumlahModul = count($modul);
+$tamu = current_user() === null;
 $judulHalaman = 'Belajar Coding dan AI';
 require __DIR__ . '/../includes/header.php';
 ?>
@@ -52,7 +53,7 @@ console.log("Namaku Robot");</code></pre>
           <span class="text-2xl font-extrabold text-navy"><?= e($detail['nama']) ?></span>
           <span class="font-semibold text-brand text-sm"><?= e($detail['kelas']) ?> · <?= e($detail['fase']) ?></span>
           <span class="text-muted text-[0.95rem]"><?= e($detail['metode']) ?></span>
-          <span class="mt-2 font-bold text-sm text-navy"><?= count(array_filter($modul, static fn(array $item): bool => $item['jenjang'] === $kode)) ?> modul</span>
+          <?php $jumlahJenjang = count(array_filter($modul, static fn(array $item): bool => $item['jenjang'] === $kode)); ?><span class="mt-2 font-bold text-sm text-navy"><?= $jumlahJenjang === 0 ? 'Bukan jenjang akunmu' : ($tamu ? '1 modul trial' : $jumlahJenjang . ' modul') ?></span>
         </a>
       <?php endforeach; ?>
     </div>
@@ -61,6 +62,7 @@ console.log("Namaku Robot");</code></pre>
 
 <section class="py-16 bg-mist border-y border-line" id="modul">
   <div class="wrap">
+    <?php if ($tamu): ?><div class="border rounded-lg px-3.5 py-2.5 text-sm bg-sky text-navy border-line mb-5" role="status">Kamu belum masuk, jadi hanya 1 modul trial per jenjang yang terbuka. <a class="font-semibold text-brand" href="<?= e(url('/masuk')) ?>">Masuk</a> atau <a class="font-semibold text-brand" href="<?= e(url('/daftar')) ?>">daftar</a> untuk membuka semua modul jenjangmu.</div><?php endif; ?>
     <div class="flex flex-wrap justify-between items-end gap-4 mb-6">
       <div>
         <h2 class="text-3xl font-bold"><?= $pilih !== '' ? 'Modul ' . e($jenjang[$pilih]['nama']) : 'Daftar modul' ?></h2>

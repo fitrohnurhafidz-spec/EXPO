@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 $tab = $_GET['tab'] ?? 'ringkasan';
-$tabs = ['ringkasan' => 'Ringkasan', 'verifikasi' => 'Verifikasi guru', 'pengguna' => 'Pengguna', 'kelas' => 'Kelas', 'konten' => 'Konten modul', 'audit' => 'Log audit'];
+$tabs = ['ringkasan' => 'Ringkasan', 'verifikasi' => 'Verifikasi guru', 'pengguna' => 'Pengguna', 'kelas' => 'Kelas', 'naik' => 'Naik jenjang', 'konten' => 'Konten modul', 'audit' => 'Log audit'];
 if (!isset($tabs[$tab])) {
     $tab = 'ringkasan';
 }
@@ -13,7 +13,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $formTab = 'ringkasan';
     }
     $target = '/admin?tab=' . rawurlencode($formTab);
-    if (in_array($formAction, ['status-pengguna', 'reset-password-pengguna', 'hapus-pengguna'], true)) {
+    if (in_array($formAction, ['status-pengguna', 'reset-password-pengguna', 'hapus-pengguna', 'naikkan-siswa'], true)) {
         $target .= '&q=' . rawurlencode((string)($_POST['q'] ?? '')) . '&kelola=' . (int)($_POST['id'] ?? 0);
     }
     $action = '';
@@ -38,6 +38,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             break;
         case 'hapus-pengguna':
             $action = 'admin.deleteUser'; $apiMethod = 'DELETE'; $data = ['id' => (int)($_POST['id'] ?? 0)]; break;
+        case 'naikkan-siswa':
+            $action = 'admin.promoteStudent'; $apiMethod = 'POST'; $data = ['id' => (int)($_POST['id'] ?? 0)]; break;
+        case 'tolak-rekomendasi':
+            $action = 'admin.rejectPromotion'; $apiMethod = 'POST'; $data = ['id' => (int)($_POST['id'] ?? 0)]; break;
+        case 'setel-trial':
+            $action = 'admin.setTrialModule'; $apiMethod = 'POST'; $data = ['id' => $_POST['modulId'] ?? ''];
+            $target .= '&modul=' . rawurlencode((string)($_POST['modulId'] ?? '')); break;
         case 'hapus-kelas-admin':
             $action = 'admin.deleteClass'; $apiMethod = 'DELETE'; $data = ['id' => (int)($_POST['id'] ?? 0)]; break;
         case 'simpan-konten':
@@ -68,7 +75,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'status-pengguna' => $data['aktif'] ? 'Akun diaktifkan kembali.' : 'Akun dinonaktifkan.',
             'reset-password-pengguna' => 'Password sementara ditetapkan. Sampaikan ke pengguna; ia wajib menggantinya saat masuk.',
             'hapus-pengguna' => 'Akun berhasil dihapus.',
-            'hapus-kelas-admin' => 'Kelas berhasil dihapus.',
+            'hapus-kelas-admin' => 'Kelas berhasil dihapus dari akun guru dan siswa.',
+            'naikkan-siswa' => 'Siswa naik jenjang. Kelas lamanya jadi arsip miliknya.',
+            'tolak-rekomendasi' => 'Rekomendasi ditolak.',
+            'setel-trial' => 'Modul trial untuk tamu diganti.',
             'simpan-konten' => 'Konten modul disimpan dan langsung tampil di beranda dan halaman modul.',
             'reset-konten' => 'Konten modul dikembalikan ke bawaan.',
         ][$formAction];
@@ -148,6 +158,7 @@ require __DIR__ . '/../includes/header.php';
           <?php else: ?>
             <?php if ($selected['nonaktif']): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="aksi" value="status-pengguna"><input type="hidden" name="tab" value="pengguna"><input type="hidden" name="q" value="<?= e($query) ?>"><input type="hidden" name="id" value="<?= e($selected['id']) ?>"><input type="hidden" name="aktif" value="1"><button class="btn btn-primary w-fit" type="submit">Aktifkan kembali</button></form>
             <?php else: ?><form method="post" class="grid gap-2" novalidate><?= csrf_field() ?><input type="hidden" name="aksi" value="status-pengguna"><input type="hidden" name="tab" value="pengguna"><input type="hidden" name="q" value="<?= e($query) ?>"><input type="hidden" name="id" value="<?= e($selected['id']) ?>"><input type="hidden" name="aktif" value="0"><label class="block"><span class="block text-sm font-semibold text-navy mb-1"><?= $selected['role'] === 'guru' ? 'Cabut akses / nonaktifkan: alasan' : 'Nonaktifkan akun: alasan' ?></span><input class="<?= e(input_class()) ?>" name="alasan"></label><button class="btn btn-ghost w-fit" type="submit">Nonaktifkan</button></form><?php endif; ?>
+            <?php if ($selected['role'] === 'siswa' && ($selected['jenjang'] ?? '') !== 'sma'): ?><form method="post" onsubmit="return confirm('Naikkan siswa ini satu jenjang? Semua kelas lamanya jadi arsip.')"><?= csrf_field() ?><input type="hidden" name="aksi" value="naikkan-siswa"><input type="hidden" name="tab" value="pengguna"><input type="hidden" name="q" value="<?= e($query) ?>"><input type="hidden" name="id" value="<?= e($selected['id']) ?>"><button class="btn btn-ghost w-fit" type="submit">Naikkan jenjang (sekarang <?= e(strtoupper((string)($selected['jenjang'] ?? '-'))) ?>)</button></form><?php endif; ?>
             <form method="post" class="grid gap-2" novalidate><?= csrf_field() ?><input type="hidden" name="aksi" value="reset-password-pengguna"><input type="hidden" name="tab" value="pengguna"><input type="hidden" name="q" value="<?= e($query) ?>"><input type="hidden" name="id" value="<?= e($selected['id']) ?>"><label class="block"><span class="block text-sm font-semibold text-navy mb-1">Reset password: password sementara</span><input class="<?= e(input_class()) ?>" name="pwBaru" autocomplete="off"><span class="text-xs text-muted">Pengguna wajib menggantinya saat masuk pertama kali.</span></label><button class="btn btn-ghost w-fit" type="submit">Reset password</button></form>
             <form method="post" onsubmit="return confirm('Hapus akun ini? Tindakan ini tidak bisa dibatalkan.')"><?= csrf_field() ?><input type="hidden" name="aksi" value="hapus-pengguna"><input type="hidden" name="tab" value="pengguna"><input type="hidden" name="q" value="<?= e($query) ?>"><input type="hidden" name="id" value="<?= e($selected['id']) ?>"><button class="btn bg-red-600 text-white hover:bg-red-700 w-fit" type="submit">Hapus akun</button></form>
           <?php endif; ?>
@@ -155,11 +166,22 @@ require __DIR__ . '/../includes/header.php';
       <?php endif; ?></div>
     </div>
   <?php elseif ($tab === 'kelas'): ?>
-    <?php $classes = api_dispatch('admin.classes', []); ?>
-    <?php if (!$classes): ?><p class="text-muted">Belum ada kelas.</p><?php else: ?>
+    <?php
+    $lihatArsip = ($_GET['arsip'] ?? '') === '1';
+    $classes = array_values(array_filter(api_dispatch('admin.classes', []), static fn(array $class): bool => !$lihatArsip || !empty($class['arsip'])));
+    ?>
+    <nav class="flex gap-2 mb-4" aria-label="Filter kelas"><a class="btn btn-sm no-underline <?= !$lihatArsip ? 'btn-primary' : 'btn-ghost' ?>" href="<?= e(url('/admin?tab=kelas')) ?>">Semua kelas</a><a class="btn btn-sm no-underline <?= $lihatArsip ? 'btn-primary' : 'btn-ghost' ?>" href="<?= e(url('/admin?tab=kelas&arsip=1')) ?>">Kelas arsip</a></nav>
+    <?php if (!$classes): ?><p class="text-muted"><?= $lihatArsip ? 'Belum ada kelas arsip.' : 'Belum ada kelas.' ?></p><?php else: ?>
       <div class="overflow-x-auto"><table class="w-full text-sm border border-line rounded-xl overflow-hidden"><caption class="sr-only">Daftar semua kelas</caption><thead class="bg-sky text-left"><tr><?php foreach (['Kelas', 'Guru', 'Jenjang', 'Indikator', 'Siswa', ''] as $heading): ?><th class="p-3"><?= e($heading) ?></th><?php endforeach; ?></tr></thead><tbody>
-        <?php foreach ($classes as $class): ?><tr class="border-t border-line align-top"><td class="p-3 font-semibold"><?= e($class['nama']) ?><div class="text-xs text-muted font-normal">ID kelas <?= e($class['kode']) ?> · <?= e($class['dibuat']) ?></div></td><td class="p-3"><?= e($class['guru']) ?></td><td class="p-3"><?= badge_html('blue', $namaJenjang[$class['jenjang']] ?? $class['jenjang']) ?></td><td class="p-3 text-xs"><?= e(implode(', ', array_map(static fn(string $code): string => $namaElemen[$code] ?? $code, $class['indikator'] ?? []))) ?></td><td class="p-3"><?= e($class['aktif']) ?> aktif<?= !empty($class['menunggu']) ? ', ' . e($class['menunggu']) . ' menunggu' : '' ?><div class="text-xs text-muted"><?= e($class['tugas']) ?> soal</div></td><td class="p-3 text-right"><form method="post" onsubmit="return confirm('Hapus kelas ini? Semua siswa keluar otomatis dan soal serta nilai ikut terhapus.')"><?= csrf_field() ?><input type="hidden" name="aksi" value="hapus-kelas-admin"><input type="hidden" name="tab" value="kelas"><input type="hidden" name="id" value="<?= e($class['id']) ?>"><button class="btn btn-text btn-sm text-red-700" aria-label="<?= e('Hapus kelas ' . $class['nama']) ?>" type="submit">Hapus</button></form></td></tr><?php endforeach; ?>
+        <?php foreach ($classes as $class): ?><tr class="border-t border-line align-top"><td class="p-3 font-semibold"><?= e($class['nama']) ?><?= !empty($class['arsip']) ? ' ' . badge_html('yellow', 'Arsip') : '' ?><div class="text-xs text-muted font-normal">ID kelas <?= e($class['kode']) ?> · <?= e($class['dibuat']) ?></div></td><td class="p-3"><?= e($class['guru']) ?></td><td class="p-3"><?= badge_html('blue', $namaJenjang[$class['jenjang']] ?? $class['jenjang']) ?></td><td class="p-3 text-xs"><?= e(implode(', ', array_map(static fn(string $code): string => $namaElemen[$code] ?? $code, $class['indikator'] ?? []))) ?></td><td class="p-3"><?= e($class['aktif']) ?> aktif<?= !empty($class['menunggu']) ? ', ' . e($class['menunggu']) . ' menunggu' : '' ?><div class="text-xs text-muted"><?= e($class['tugas']) ?> soal</div></td><td class="p-3 text-right"><form method="post" onsubmit="return confirm('Hapus kelas ini? Semua siswa keluar otomatis dan soal serta nilai ikut terhapus.')"><?= csrf_field() ?><input type="hidden" name="aksi" value="hapus-kelas-admin"><input type="hidden" name="tab" value="kelas"><input type="hidden" name="id" value="<?= e($class['id']) ?>"><button class="btn btn-text btn-sm text-red-700" aria-label="<?= e('Hapus kelas ' . $class['nama']) ?>" type="submit">Hapus</button></form></td></tr><?php endforeach; ?>
       </tbody></table></div>
+    <?php endif; ?>
+  <?php elseif ($tab === 'naik'): ?>
+    <?php $rekom = api_dispatch('admin.promotions', []); ?>
+    <p class="text-muted mb-4">Guru bisa merekomendasikan siswa naik jenjang. Admin yang menyetujui atau menolak. Admin juga bisa menaikkan langsung dari tab Pengguna.</p>
+    <?php if (!$rekom): ?><p class="text-muted">Tidak ada rekomendasi yang menunggu.</p><?php else: ?>
+      <div class="grid gap-3"><?php foreach ($rekom as $r): ?><article class="panel flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-bold"><?= e($r['siswa']) ?> <?= badge_html('blue', strtoupper((string)$r['jenjang']) . ' → ' . strtoupper((string)$r['tujuan'])) ?></h2><p class="text-sm text-muted">Direkomendasikan <?= e($r['guru']) ?> · <?= e($r['waktu']) ?></p><?php if ($r['catatan'] !== ''): ?><p class="text-sm"><?= e($r['catatan']) ?></p><?php endif; ?></div>
+        <div class="flex gap-2"><form method="post" onsubmit="return confirm('Naikkan siswa ini? Semua kelas lamanya jadi arsip.')"><?= csrf_field() ?><input type="hidden" name="tab" value="naik"><input type="hidden" name="aksi" value="naikkan-siswa"><input type="hidden" name="id" value="<?= e($r['siswaId']) ?>"><button class="btn btn-primary btn-sm" type="submit">Setujui</button></form><form method="post"><?= csrf_field() ?><input type="hidden" name="tab" value="naik"><input type="hidden" name="aksi" value="tolak-rekomendasi"><input type="hidden" name="id" value="<?= e($r['id']) ?>"><button class="btn btn-ghost btn-sm" type="submit">Tolak</button></form></div></article><?php endforeach; ?></div>
     <?php endif; ?>
   <?php elseif ($tab === 'konten'): ?>
     <?php
@@ -173,6 +195,7 @@ require __DIR__ . '/../includes/header.php';
       <div class="border rounded-lg px-3.5 py-2.5 text-sm bg-sky text-navy border-line">Admin dapat mengubah judul, ringkasan, durasi, level, dan pemetaan indikator tiap modul. Isi materi dan kode contoh tetap di kode program.</div>
       <form method="get" class="max-w-md"><input type="hidden" name="tab" value="konten"><label class="block"><span class="block text-sm font-semibold text-navy mb-1">Modul</span><select class="<?= e(input_class()) ?>" name="modul" onchange="this.form.submit()"><?php foreach ($modules as $item): ?><option value="<?= e($item['id']) ?>" <?= $item['id'] === $moduleId ? 'selected' : '' ?>><?= e($namaJenjang[$item['jenjang']] ?? $item['jenjang']) ?> — <?= e($item['judul']) ?></option><?php endforeach; ?></select></label></form>
       <?php if ($module): ?>
+        <div class="panel flex flex-wrap items-center justify-between gap-3"><p class="m-0 text-sm"><?= !empty($module['trial']) ? badge_html('green', 'Modul trial') . ' Tamu (belum login) hanya bisa membuka modul ini di jenjang ' . e(strtoupper($module['jenjang'])) . '.' : 'Tamu hanya bisa membuka 1 modul trial per jenjang. Modul ini belum jadi trial.' ?></p><?php if (empty($module['trial'])): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="tab" value="konten"><input type="hidden" name="aksi" value="setel-trial"><input type="hidden" name="modulId" value="<?= e($module['id']) ?>"><button class="btn btn-ghost btn-sm" type="submit">Jadikan trial <?= e(strtoupper($module['jenjang'])) ?></button></form><?php endif; ?></div>
         <form method="post" class="panel grid gap-4" novalidate>
           <?= csrf_field() ?><input type="hidden" name="tab" value="konten"><input type="hidden" name="aksi" value="simpan-konten"><input type="hidden" name="modulId" value="<?= e($module['id']) ?>">
           <div class="grid sm:grid-cols-[1fr_160px_160px] gap-4"><label class="block"><span class="block text-sm font-semibold text-navy mb-1">Judul modul</span><input class="<?= e(input_class()) ?>" name="judul" value="<?= e($module['judul']) ?>" required></label><label class="block"><span class="block text-sm font-semibold text-navy mb-1">Durasi</span><input class="<?= e(input_class()) ?>" name="durasi" value="<?= e($module['durasi']) ?>"></label><label class="block"><span class="block text-sm font-semibold text-navy mb-1">Level</span><select class="<?= e(input_class()) ?>" name="level"><?php foreach (['Pemula', 'Dasar', 'Menengah'] as $level): ?><option <?= $module['level'] === $level ? 'selected' : '' ?>><?= e($level) ?></option><?php endforeach; ?></select></label></div>

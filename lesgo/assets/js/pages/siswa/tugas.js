@@ -34,6 +34,7 @@ export default function SiswaTugas(main, ctx) {
       h('h1', { class: 'text-2xl font-bold' }, 'Tugas tidak tersedia'),
       Tautan('/siswa', { class: 'btn btn-primary w-fit' }, 'Ke dashboard'));
     const { tugas, kelasNama, kumpul } = st.data;
+    const arsip = st.data.arsip;
     const dinilai = kumpul && kumpul.nilai != null;
     const blok = tugas.bahasa === 'blok';
     const panel = st.panel;
@@ -45,7 +46,7 @@ export default function SiswaTugas(main, ctx) {
         : { tugasId: tugas.id, kode: panel.kode(), output: r.logs });
       return 'Tugas dikumpulkan. Guru akan menilainya.';
     });
-    const tombolKirim = !dinilai && h('button', { class: 'btn btn-ghost', disabled: a.sibuk, onClick: kirim }, kumpul ? 'Kumpulkan ulang' : 'Kumpulkan');
+    const tombolKirim = !dinilai && !arsip && h('button', { class: 'btn btn-ghost', disabled: a.sibuk, onClick: kirim }, kumpul ? 'Kumpulkan ulang' : 'Kumpulkan');
 
     return h('section', { class: 'wrap py-10 grid gap-6' },
       h('div', null,
@@ -67,7 +68,7 @@ export default function SiswaTugas(main, ctx) {
           h('h2', { class: 'text-xl font-bold mb-3' }, 'Sandbox'),
           panel && panel.vista({ tombol: tombolKirim, bahasa: tugas.bahasa }),
           h('div', { class: 'mt-3 grid gap-2' }, Galat(a.galat), Ok(a.ok),
-            dinilai && Alert('info', 'Tugas sudah dinilai sehingga tidak bisa diubah lagi.')))));
+            arsip ? Alert('info', 'Kelas ini arsip, jadi tugas hanya bisa dibaca.') : dinilai && Alert('info', 'Tugas sudah dinilai sehingga tidak bisa diubah lagi.')))));
   }
   app.sekarang();
 }

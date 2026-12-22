@@ -13,6 +13,7 @@ CREATE DATABASE IF NOT EXISTS lesgo DEFAULT CHARACTER SET utf8mb4;
 USE lesgo;
 
 -- Hapus dulu dari anak ke induk agar skrip bisa dijalankan ulang
+DROP TABLE IF EXISTS rekomendasi_jenjang;
 DROP TABLE IF EXISTS konten_modul_indikator;
 DROP TABLE IF EXISTS konten_modul;
 DROP TABLE IF EXISTS log_audit;
@@ -110,12 +111,15 @@ CREATE TABLE modul (
   durasi      VARCHAR(30)  NOT NULL,                 -- contoh: 15 menit
   level       VARCHAR(30)  NOT NULL,                 -- Pemula / Dasar / Menengah
   ada_blok    TINYINT(1)   NOT NULL DEFAULT 0,       -- 1 = modul punya mode editor blok (modules.js: blok: true)
+  trial       TINYINT(1)   NOT NULL DEFAULT 0,       -- 1 = modul percobaan yang boleh dibuka tamu (belum login)
+  trial_unik  TINYINT(1)   GENERATED ALWAYS AS (IF(trial = 1, 1, NULL)) STORED,  -- NULL bila bukan trial
   materi      JSON NOT NULL,                         -- daftar paragraf (boleh berisi tag HTML dasar)
   kunci_keluaran JSON NOT NULL,                      -- baris keluaran yang diharapkan dari kode siswa
   urutan      INT UNSIGNED NOT NULL,
   PRIMARY KEY (id_modul),
   UNIQUE KEY uk_modul_kode (kode_modul),
   UNIQUE KEY uk_modul_urutan (id_jenjang, urutan),
+  UNIQUE KEY uk_modul_trial (id_jenjang, trial_unik),   -- NULL boleh banyak, jadi hanya 1 trial per jenjang
   CHECK (urutan >= 1),
   CONSTRAINT fk_modul_jenjang
     FOREIGN KEY (id_jenjang) REFERENCES jenjang(id_jenjang)
@@ -213,6 +217,8 @@ CREATE TABLE kelas (
   kode_kelas     VARCHAR(12)  NOT NULL,              -- tampil sebagai "ID kelas"; 4-12 huruf/angka kapital
   kata_sandi_kelas VARCHAR(255) NOT NULL,            -- hash sandi kelas
   versi_sandi    INT UNSIGNED NOT NULL DEFAULT 1,    -- naik saat guru mengganti sandi kelas
+  diarsipkan     TINYINT(1)   NOT NULL DEFAULT 0,    -- 1 = diarsipkan GURU: kelas hanya bisa dibaca semua orang
+  tanggal_arsip  DATETIME NULL,
   tanggal_dibuat DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id_kelas),
   UNIQUE KEY uk_kelas_kode (kode_kelas),
@@ -244,6 +250,7 @@ CREATE TABLE anggota_kelas (
   id_siswa       INT UNSIGNED NOT NULL,
   status         ENUM('menunggu','aktif') NOT NULL DEFAULT 'menunggu',
   versi_sandi    INT UNSIGNED NOT NULL DEFAULT 1,    -- dibandingkan dengan kelas.versi_sandi untuk "masuk ulang"
+  arsip_siswa    TINYINT(1)   NOT NULL DEFAULT 0,    -- 1 = siswa ini sudah naik jenjang; kelas jadi arsip UNTUK DIA saja
   tanggal_gabung DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id_anggota),
   UNIQUE KEY uk_anggota (id_kelas, id_siswa),
@@ -303,6 +310,25 @@ CREATE TABLE pengumpulan_tugas (
 -- ============================================================
 -- Urutan buat 6: notifikasi dan log audit
 -- ============================================================
+-- Rekomendasi guru agar siswa naik jenjang; admin yang memutuskan
+CREATE TABLE rekomendasi_jenjang (
+  id_rekomendasi INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  id_siswa       INT UNSIGNED NOT NULL,
+  id_guru        INT UNSIGNED NOT NULL,
+  status         ENUM('menunggu','disetujui','ditolak') NOT NULL DEFAULT 'menunggu',
+  catatan        TEXT NULL,
+  tanggal_dibuat DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  tanggal_putus  DATETIME NULL,
+  PRIMARY KEY (id_rekomendasi),
+  KEY idx_rekomendasi_status (status),
+  CONSTRAINT fk_rekomendasi_siswa
+    FOREIGN KEY (id_siswa) REFERENCES pengguna(id_pengguna)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_rekomendasi_guru
+    FOREIGN KEY (id_guru) REFERENCES pengguna(id_pengguna)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE notifikasi (
   id_notifikasi INT UNSIGNED NOT NULL AUTO_INCREMENT,
   id_pengguna   INT UNSIGNED NOT NULL,

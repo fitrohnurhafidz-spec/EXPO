@@ -1,7 +1,8 @@
 import { h, luar, buatApp } from '../lib/vdom.js';
 import { Tautan } from '../lib/nav.js';
 import { sampai, dengarkan } from '../lib/siklus.js';
-import { JENJANG } from '../data/modules.js';
+// Nama jenjang saja; isi modul datang dari API supaya modul terkunci tidak bocor ke tamu.
+const JENJANG = { sd: { nama: 'SD', kelas: 'Kelas 5–6', fase: 'Fase C' }, smp: { nama: 'SMP', kelas: 'Kelas 7–9', fase: 'Fase D' }, sma: { nama: 'SMA', kelas: 'Kelas 10–12', fase: 'Fase E' } };
 import { cariModulGabung } from '../lib/konten.js';
 import { BLOK } from '../lib/blokState.js';
 import { jalankanJS, jalankanPython } from '../lib/runner.js';

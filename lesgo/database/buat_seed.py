@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Buat lesgo_data_modul.sql dari assets/js/data/modules.js agar isi database tidak beda dengan frontend.
-Pemakaian: python buat_seed.py ../lesgo/assets/js/data/modules.js > lesgo_data_modul.sql"""
+"""Buat lesgo_data_modul.sql dari modules.js agar isi database tidak beda dengan frontend.
+Pemakaian: python buat_seed.py modules.js > lesgo_data_modul.sql"""
 import json, re, sys
 src = open(sys.argv[1], encoding='utf-8').read()
 q = lambda v: "NULL" if v is None else "'" + str(v).replace("\\", "\\\\").replace("'", "''") + "'"
@@ -30,4 +30,6 @@ for m in modul:
     for ind in m['indikator']:
         o.append(f"INSERT INTO indikator_kurikulum (id_modul, kode_elemen, fase, deskripsi) VALUES ({mid(m['id'])}, {q(kode_by_nama[ind['elemen']])}, {q(ind['fase'])}, {q(ind['deskripsi'])});")
     o.append("")
+o.append("-- Modul pertama tiap jenjang jadi trial untuk tamu (admin bisa menggantinya di panel).")
+o.append("UPDATE modul SET trial = 1 WHERE urutan = 1;")
 print("\n".join(o))

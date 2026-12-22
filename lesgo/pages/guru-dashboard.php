@@ -27,7 +27,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     redirect_to('/guru', 303);
 }
 
-$kelas = api_dispatch('teacher.classes', []);
+$semuaKelas = api_dispatch('teacher.classes', []);
+$lihatArsip = ($_GET['tampil'] ?? '') === 'arsip';
+$kelas = array_values(array_filter($semuaKelas, static fn(array $item): bool => !empty($item['arsip']) === $lihatArsip));
 $namaJenjang = ['sd' => 'SD', 'smp' => 'SMP', 'sma' => 'SMA'];
 $namaElemen = ['BK' => 'Berpikir Komputasional', 'LE' => 'Literasi dan Etika KA', 'PP' => 'Pemanfaatan dan Pengembangan KA'];
 $judulHalaman = 'Dashboard guru';
@@ -48,8 +50,10 @@ require __DIR__ . '/../includes/header.php';
     <div><h1 class="text-3xl font-extrabold">Halo, <?= e($user['nama']) ?></h1><p class="text-muted">Dashboard guru · <?= e($user['verifikasi']['sekolah'] ?? '') ?></p></div>
     <?= notifications_html($user['notif'] ?? [], '/guru') ?>
     <div><h2 class="text-xl font-bold mb-3">Kelasku</h2>
-      <?php if (!$kelas): ?><div class="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]"><a class="kartu-tambah" href="<?= e(url('/guru/buat')) ?>"><span class="plus" aria-hidden="true">+</span>Buat kelas baru</a><p class="text-muted self-center">Belum ada kelas. Klik + untuk membuat kelas pertamamu.</p></div>
-      <?php else: ?><div class="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]"><?php foreach ($kelas as $item): ?><a class="panel no-underline text-ink hover:border-brand grid gap-1" href="<?= e(url('/guru/kelas/' . (int)$item['id'])) ?>"><div class="flex justify-between items-center gap-2"><h3 class="font-bold text-lg"><?= e($item['nama']) ?></h3><span class="flex gap-1.5"><span class="chip chip-blue"><?= e($namaJenjang[$item['jenjang']] ?? $item['jenjang']) ?></span><?php if (!empty($item['menunggu'])): ?><?= badge_html('yellow', $item['menunggu'] . ' menunggu') ?><?php endif; ?></span></div><?php if (!empty($item['indikator'])): ?><ul class="flex flex-wrap gap-1.5 list-none p-0"><?php foreach ($item['indikator'] as $ind): ?><li class="text-xs font-semibold text-navy bg-sky rounded-md px-2 py-0.5"><?= e($namaElemen[$ind] ?? $ind) ?></li><?php endforeach; ?></ul><?php endif; ?><p class="text-sm mt-1"><?= e($item['aktif']) ?> siswa · <?= e($item['tugas']) ?> tugas</p></a><?php endforeach; ?><a class="kartu-tambah" href="<?= e(url('/guru/buat')) ?>"><span class="plus" aria-hidden="true">+</span>Buat kelas baru</a></div><?php endif; ?>
+      <nav class="flex gap-2 mb-4" aria-label="Filter kelas"><a class="btn btn-sm no-underline <?= !$lihatArsip ? 'btn-primary' : 'btn-ghost' ?>" href="<?= e(url('/guru')) ?>">Kelas Aktif</a><a class="btn btn-sm no-underline <?= $lihatArsip ? 'btn-primary' : 'btn-ghost' ?>" href="<?= e(url('/guru?tampil=arsip')) ?>">Kelas Arsip</a></nav>
+      <?php if (!$kelas && $lihatArsip): ?><p class="text-muted">Belum ada kelas arsip.</p>
+      <?php elseif (!$kelas): ?><div class="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]"><a class="kartu-tambah" href="<?= e(url('/guru/buat')) ?>"><span class="plus" aria-hidden="true">+</span>Buat kelas baru</a><p class="text-muted self-center">Belum ada kelas. Klik + untuk membuat kelas pertamamu.</p></div>
+      <?php else: ?><div class="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]"><?php foreach ($kelas as $item): ?><a class="panel no-underline text-ink hover:border-brand grid gap-1" href="<?= e(url('/guru/kelas/' . (int)$item['id'])) ?>"><div class="flex justify-between items-center gap-2"><h3 class="font-bold text-lg"><?= e($item['nama']) ?></h3><span class="flex gap-1.5"><span class="chip chip-blue"><?= e($namaJenjang[$item['jenjang']] ?? $item['jenjang']) ?></span><?php if (!empty($item['arsip'])): ?><?= badge_html('yellow', 'Arsip') ?><?php endif; ?><?php if (!empty($item['menunggu'])): ?><?= badge_html('yellow', $item['menunggu'] . ' menunggu') ?><?php endif; ?></span></div><?php if (!empty($item['indikator'])): ?><ul class="flex flex-wrap gap-1.5 list-none p-0"><?php foreach ($item['indikator'] as $ind): ?><li class="text-xs font-semibold text-navy bg-sky rounded-md px-2 py-0.5"><?= e($namaElemen[$ind] ?? $ind) ?></li><?php endforeach; ?></ul><?php endif; ?><p class="text-sm mt-1"><?= e($item['aktif']) ?> siswa · <?= e($item['tugas']) ?> tugas</p></a><?php endforeach; ?><?php if (!$lihatArsip): ?><a class="kartu-tambah" href="<?= e(url('/guru/buat')) ?>"><span class="plus" aria-hidden="true">+</span>Buat kelas baru</a><?php endif; ?></div><?php endif; ?>
     </div>
   <?php endif; ?>
 </section>
