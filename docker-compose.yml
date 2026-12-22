@@ -1,0 +1,51 @@
+name: lesgo
+
+services:
+  web:
+    build: .
+    container_name: lesgo_web
+    ports:
+      - "127.0.0.1:8080:80"   # hanya bisa dibuka dari komputer ini
+    environment:
+      DB_HOST: db
+      DB_NAME: lesgo
+      DB_USER: lesgo
+      DB_PASS: lesgo_lokal
+      LESGO_DEMO: "false"
+      LESGO_API_URL: api/index.php
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4
+    container_name: lesgo_db
+    environment:
+      MYSQL_DATABASE: lesgo
+      MYSQL_USER: lesgo
+      MYSQL_PASSWORD: lesgo_lokal
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db_data:/var/lib/mysql
+      # dijalankan berurutan, hanya saat volume masih kosong
+      - ./lesgo/database/lesgo.sql:/docker-entrypoint-initdb.d/01.sql:ro
+      - ./lesgo/database/lesgo_data_modul.sql:/docker-entrypoint-initdb.d/02.sql:ro
+      - ./lesgo/database/lesgo_admin.sql:/docker-entrypoint-initdb.d/03.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ulesgo", "-plesgo_lokal"]
+      interval: 5s
+      retries: 30
+
+  pma:
+    image: phpmyadmin:5
+    container_name: lesgo_pma
+    ports:
+      - "127.0.0.1:8081:80"
+    environment:
+      PMA_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db_data:
